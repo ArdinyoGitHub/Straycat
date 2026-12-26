@@ -48,6 +48,7 @@ from lutris.installer import InstallationKind, get_installers
 from lutris.migrations import migrate
 from lutris.monitored_command import exec_command
 from lutris.runners import InvalidRunnerError, RunnerInstallationError, get_runner_names, import_runner
+from lutris.straycat import portable
 from lutris.services import get_enabled_services
 from lutris.startup import init_lutris, run_all_checks
 from lutris.style_manager import StyleManager
@@ -78,7 +79,7 @@ if TYPE_CHECKING:
 class LutrisApplication(Gtk.Application):
     def __init__(self) -> None:
         super().__init__(
-            application_id="net.lutris.Lutris",
+            application_id="io.github.ArdinyoGitHub.Straycat",
             flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE,
             register_session=True,
         )
@@ -95,8 +96,8 @@ class LutrisApplication(Gtk.Application):
         DOWNLOAD_QUEUE_COMPLETED.register(self.on_download_queue_completed)
         self.connect("window-removed", self.on_window_removed)
 
-        GLib.set_application_name(_("Lutris"))
-        GLib.set_prgname("net.lutris.Lutris")
+        GLib.set_application_name("Straycat")
+        GLib.set_prgname("io.github.ArdinyoGitHub.Straycat")
         self.force_updates = False
         self.css_provider = Gtk.CssProvider.new()
         self.window: LutrisWindow | None = None
@@ -328,6 +329,9 @@ class LutrisApplication(Gtk.Application):
             _("Reinstall game"),
             None,
         )
+        self.add_main_option(
+            "console", 0, GLib.OptionFlags.NONE, GLib.OptionArg.NONE, _("Open in console mode"), None
+        )
         self.add_main_option("submit-issue", 0, GLib.OptionFlags.NONE, GLib.OptionArg.NONE, _("Submit an issue"), None)
         self.add_main_option(
             "launch-config-name",
@@ -370,6 +374,8 @@ class LutrisApplication(Gtk.Application):
             self.window = LutrisWindow(application=self)
             display = Gdk.Display.get_default()
             if display:
+                # Find the app icon when running from a source checkout
+                Gtk.IconTheme.get_for_display(display).add_search_path(os.path.join(datapath.get(), "..", "icons"))
                 Gtk.StyleContext.add_provider_for_display(
                     display, self.css_provider, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1
                 )
@@ -818,6 +824,8 @@ class LutrisApplication(Gtk.Application):
             self.start_runtime_updates()
             # If the Lutris GUI is started by itself, don't quit it when a game stops
             self.quit_on_game_exit = False
+            if options.contains("console"):
+                self.window.open_console_mode()
         return 0
 
     def on_settings_changed(self, setting_key: str, new_value: Any, section: str) -> bool:
@@ -1177,6 +1185,10 @@ class LutrisApplication(Gtk.Application):
             selected_category = "%s:%s" % self.window.selected_category
             settings.write_setting("selected_category", selected_category)
             self.window.destroy()
+        try:
+            portable.autosave()
+        except Exception as ex:
+            logger.exception("Failed to update the library file: %s", ex)
         try:
             sweep_installer_cache()
         except Exception as ex:

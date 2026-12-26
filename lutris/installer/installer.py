@@ -18,6 +18,7 @@ from lutris.installer.errors import ScriptingError
 from lutris.installer.installer_file import InstallerFile
 from lutris.runners import import_runner
 from lutris.services import SERVICES
+from lutris.straycat.prefixes import find_installed_exe
 from lutris.util.game_finder import find_linux_game_executable, find_windows_game_executable
 from lutris.util.log import logger
 from lutris.util.moddb import ModDB, is_moddb_url
@@ -32,6 +33,7 @@ class LutrisInstaller:  # pylint: disable=too-many-instance-attributes
 
     def __init__(self, installer, interpreter, service, appid):
         self.interpreter = interpreter
+        self.started_at = time.time()
         self.installer = installer
 
         try:
@@ -362,6 +364,9 @@ class LutrisInstaller:  # pylint: disable=too-many-instance-attributes
             game_config["exe"] = find_linux_game_executable(self.interpreter.target_path, make_executable=True)
         elif AUTO_WIN32_EXE in game_config.get("exe", ""):
             game_config["exe"] = find_windows_game_executable(self.interpreter.target_path)
+            prefix = game_config.get("prefix")
+            if not game_config["exe"] and prefix:  # the prefix is outside the game folder
+                game_config["exe"] = find_installed_exe(prefix, self.game_slug, self.started_at)
 
         # Fix possible case differences
         for key in ENTRY_POINT_KEYS:

@@ -6,7 +6,7 @@ class BaseApplicationWindow(Gtk.ApplicationWindow):
     """Window used to guide the user through a issue reporting process"""
 
     def __init__(self, application):
-        Gtk.ApplicationWindow.__init__(self, icon_name="net.lutris.Lutris", application=application)
+        Gtk.ApplicationWindow.__init__(self, icon_name="io.github.ArdinyoGitHub.Straycat", application=application)
         self.application = application
         self.set_show_menubar(False)
 

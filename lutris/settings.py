@@ -13,14 +13,14 @@ from lutris import __version__
 from lutris.util.log import logger
 from lutris.util.settings import SettingsIO
 
-PROJECT = "Lutris"
+PROJECT = "Straycat"
 VERSION = __version__
 COPYRIGHT = _("(c) 2009 Lutris Team")
 AUTHORS = [_("The Lutris team")]
 
 # Paths
-CONFIG_DIR = os.path.join(GLib.get_user_config_dir(), "lutris")
-DATA_DIR = os.path.join(GLib.get_user_data_dir(), "lutris")
+CONFIG_DIR = os.path.join(GLib.get_user_config_dir(), "straycat")
+DATA_DIR = os.path.join(GLib.get_user_data_dir(), "straycat")
 if not os.path.exists(CONFIG_DIR):
     # Set the config dir to ~/.local/share/lutris as we're deprecating ~/.config/lutris
     CONFIG_DIR = DATA_DIR
@@ -30,7 +30,7 @@ sio = SettingsIO(CONFIG_FILE)
 RUNNER_DIR = sio.read_setting("runner_dir") or os.path.join(DATA_DIR, "runners")
 RUNTIME_DIR = sio.read_setting("runtime_dir") or os.path.join(DATA_DIR, "runtime")
 LIBRARY_DIR = os.path.join(DATA_DIR, "libraries")
-CACHE_DIR = sio.read_setting("cache_dir") or os.path.join(GLib.get_user_cache_dir(), "lutris")
+CACHE_DIR = sio.read_setting("cache_dir") or os.path.join(GLib.get_user_cache_dir(), "straycat")
 TMP_DIR = os.path.join(CACHE_DIR, "tmp")
 GAME_CONFIG_DIR = os.path.join(CONFIG_DIR, "games")
 RUNNERS_CONFIG_DIR = os.path.join(CONFIG_DIR, "runners")

@@ -45,6 +45,8 @@ from lutris.gui.download_queue import DownloadQueue
 from lutris.gui.views.grid import GameGridView
 from lutris.gui.views.list import GameListView
 from lutris.gui.views.store import GameStore
+from lutris.gui.straycat_console import ConsoleWindow
+from lutris.gui.straycat_import import export_library
 from lutris.gui.widgets.game_bar import GameBar
 from lutris.gui.widgets.progress_box import ProgressBox, ProgressInfo
 from lutris.gui.widgets.sidebar import LutrisSidebar, SidebarRow
@@ -105,7 +107,7 @@ class LutrisWindow(Gtk.ApplicationWindow, DialogLaunchUIDelegate, DialogInstallU
             default_width=width,
             default_height=height,
             name="lutris",
-            icon_name="net.lutris.Lutris",
+            icon_name="io.github.ArdinyoGitHub.Straycat",
             application=application,
             **kwargs,
         )
@@ -186,7 +188,7 @@ class LutrisWindow(Gtk.ApplicationWindow, DialogLaunchUIDelegate, DialogInstallU
 
         self.set_viewtype_icon(self.current_view_type)
 
-        lutris_icon = Gtk.Image.new_from_icon_name("net.lutris.Lutris")
+        lutris_icon = Gtk.Image.new_from_icon_name("io.github.ArdinyoGitHub.Straycat")
         lutris_icon.set_margin_end(3)
 
         self.sidebar = LutrisSidebar(self.application)
@@ -251,6 +253,8 @@ class LutrisWindow(Gtk.ApplicationWindow, DialogLaunchUIDelegate, DialogInstallU
 
         actions = {
             "add-game": Action(self.on_add_game_button_clicked),
+            "export-library": Action(lambda *_args: export_library(self)),
+            "console-mode": Action(lambda *_args: self.open_console_mode()),
             "preferences": Action(self.on_preferences_activate),
             "about": Action(self.on_about_clicked),
             "show-installed-only": Action(  # delete?
@@ -1220,6 +1224,10 @@ class LutrisWindow(Gtk.ApplicationWindow, DialogLaunchUIDelegate, DialogInstallU
         height = widget.get_height()
         if not self.maximized:
             self.window_size = (width, height)
+
+    def open_console_mode(self):
+        console = self.application.show_window(ConsoleWindow)
+        console.fullscreen()
 
     def on_window_delete(self, *_args):
         app = self.application

@@ -9,10 +9,14 @@ from lutris.config import LutrisConfig
 from lutris.gui.config.add_game_dialog import AddGameDialog
 from lutris.gui.dialogs import ErrorDialog, ModelessDialog
 from lutris.gui.dialogs.game_import import ImportGameDialog
+from lutris.gui.straycat_import import ScanFolderDialog
+from lutris.gui.straycat_migrate import import_launcher
+from lutris.gui.straycat_prefix import PrefixChooser
 from lutris.gui.widgets.common import FileChooserEntry, KeyValueDropDown
 from lutris.gui.widgets.navigation_stack import NavigationStack
 from lutris.installer import AUTO_WIN32_EXE, get_installers
 from lutris.scanners import playtron as playtron_scanner
+from lutris.straycat import library
 from lutris.util import datapath
 from lutris.util.jobs import COMPLETED_IDLE_TASK, AsyncCall, schedule_at_idle
 from lutris.util.strings import gtk_safe, slugify
@@ -66,10 +70,31 @@ class AddGamesWindow(ModelessDialog):  # pylint: disable=too-many-public-methods
             _("Manually configure a game available locally"),
             "add_local_game",
         ),
+        (
+            "folder-saved-search-symbolic",
+            "view-more-horizontal-symbolic",
+            _("Scan a folder for games"),
+            _("Add many non-store games at once, or restore a saved library"),
+            "scan_folder",
+        ),
+        (
+            "document-open-symbolic",
+            "view-more-horizontal-symbolic",
+            _("Import from Lutris"),
+            _("Bring over the games of the Lutris installed on this computer"),
+            "import_from_lutris",
+        ),
+        (
+            "document-open-symbolic",
+            "view-more-horizontal-symbolic",
+            _("Import from Heroic"),
+            _("Bring over the games of the Heroic installed on this computer"),
+            "import_from_heroic",
+        ),
     ]
 
     def __init__(self, **kwargs):
-        ModelessDialog.__init__(self, title=_("Add games to Lutris"), use_header_bar=True, **kwargs)
+        ModelessDialog.__init__(self, title=_("Add games to Straycat"), use_header_bar=True, **kwargs)
         self.set_default_size(640, 450)
         self.search_entry = None
         self.search_frame = None
@@ -367,6 +392,11 @@ class AddGamesWindow(ModelessDialog):  # pylint: disable=too-many-public-methods
         grid.attach(self.install_locale_dropdown, 1, 4, 1, 1)
         self.install_locale_dropdown.set_halign(Gtk.Align.START)
 
+        prefix_label = Gtk.Label(label=_("Wine prefix"), xalign=0)
+        grid.attach(prefix_label, 0, 5, 1, 1)
+        self.install_prefix_chooser = PrefixChooser()
+        grid.attach(self.install_prefix_chooser, 1, 5, 1, 1)
+
         grid.set_vexpand(True)
         return grid
 
@@ -401,6 +431,13 @@ class AddGamesWindow(ModelessDialog):  # pylint: disable=too-many-public-methods
         else:
             game_slug = slugify(name)
 
+        prefix = self.install_prefix_chooser.path_for(game_slug)
+        try:
+            library.prepare_prefix(prefix)
+        except OSError as ex:
+            ErrorDialog(_("The Wine prefix folder cannot be used: %s") % ex, parent=self)
+            return
+
         installer_preset = self.install_preset_dropdown.get_active_id() or "win10"
         arch = "win32" if installer_preset.startswith(("win98", "winxp")) else "win64"
         win_ver = installer_preset.split("-")[0]
@@ -418,7 +455,7 @@ class AddGamesWindow(ModelessDialog):  # pylint: disable=too-many-public-methods
             "game_slug": game_slug,
             "runner": "wine",
             "script": {
-                "game": {"exe": AUTO_WIN32_EXE, "prefix": "$GAMEDIR"},
+                "game": {"exe": AUTO_WIN32_EXE, "prefix": prefix},
                 "files": [{"setupfile": "N/A:%s" % _("Select the setup file")}],
                 "installer": [{"task": {"name": "wineexec", "executable": "setupfile", "arch": arch}}],
                 "system": {"env": {"LC_ALL": locale_selected}},
@@ -586,6 +623,25 @@ class AddGamesWindow(ModelessDialog):  # pylint: disable=too-many-public-methods
         # isn't terrible.
         application = Gio.Application.get_default()
         AddGameDialog(parent=application.window).present()
+        self.destroy()
+
+    # Import from other launchers
+
+    def import_from_lutris(self):
+        application = Gio.Application.get_default()
+        self.destroy()
+        import_launcher("Lutris", application.window)
+
+    def import_from_heroic(self):
+        application = Gio.Application.get_default()
+        self.destroy()
+        import_launcher("Heroic", application.window)
+
+    # Scan a folder
+
+    def scan_folder(self):
+        application = Gio.Application.get_default()
+        ScanFolderDialog(parent=application.window).present()
         self.destroy()
 
     # Subtitle Label

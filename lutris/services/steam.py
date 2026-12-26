@@ -95,8 +95,14 @@ class SteamService(BaseService):
         steamid = get_active_steamid64()
         if not steamid:
             raise RuntimeError(_("Unable to find your SteamID in the Steam configuration. Is Steam logged in?"))
-        steam_games = get_steam_library(steamid)
+        try:
+            steam_games = get_steam_library(steamid)
+        except Exception:
+            # What is on disk can be synced without the Steam servers
+            self.add_installed_games()
+            raise
         if not steam_games:
+            self.add_installed_games()
             # An empty library almost always means the separate "Game details"
             # setting is private, even when the profile itself is public.
             raise RuntimeError(
@@ -129,6 +135,12 @@ class SteamService(BaseService):
         file = InstallerFile(installer.game_slug, "steam_game", {"url": steam_uri % appid, "filename": appid})
         return [file]
 
+    @staticmethod
+    def is_steam_tool(manifest) -> bool:
+        """True for Proton and the Steam runtimes, which are installed like games"""
+        install_path = manifest.get_install_path()
+        return not install_path or os.path.exists(os.path.join(install_path, "toolmanifest.vdf"))
+
     def install_from_steam(self, manifest):
         """Create a Lutris game for an existing Steam install, or mark an uninstalled one as installed again"""
         if not manifest.is_installed():
@@ -139,7 +151,10 @@ class SteamService(BaseService):
         try:
             service_game = ServiceGameCollection.get_game(self.id, appid)
             if not service_game:
-                return
+                # Not in the account's own library, like a Steam Family game
+                if self.is_steam_tool(manifest):
+                    return
+                service_game = {"name": manifest.name.strip(), "slug": slugify(manifest.name), "appid": appid}
             lutris_game_id = "%s-%s" % (self.id, appid)
             existing_games = get_games(filters={"installer_slug": lutris_game_id})
             # Games installed with a Lutris installer have that installer's slug

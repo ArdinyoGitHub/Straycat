@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 # lutris-wrapper subprocess) don't need to load the Gtk typelib just to log.
 LOG_BUFFERS: "dict[str, Gtk.TextBuffer]" = {}
 
-CACHE_DIR = os.path.realpath(os.path.join(GLib.get_user_cache_dir(), "lutris"))
+CACHE_DIR = os.path.realpath(os.path.join(GLib.get_user_cache_dir(), "straycat"))
 if not os.path.isdir(CACHE_DIR):
     os.makedirs(CACHE_DIR)
 

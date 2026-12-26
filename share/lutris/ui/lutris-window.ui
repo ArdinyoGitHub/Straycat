@@ -200,10 +200,46 @@
           <object class="GtkBox" id="left_header_box">
             <property name="spacing">6</property>
             <child>
+              <object class="GtkImage">
+                <property name="icon-name">io.github.ArdinyoGitHub.Straycat</property>
+                <property name="pixel-size">32</property>
+                <property name="margin-start">4</property>
+                <property name="tooltip-text">Straycat</property>
+              </object>
+            </child>
+            <child>
               <object class="GtkButton" id="add_game_button">
                 <property name="tooltip-text" translatable="yes">Add Game</property>
                 <property name="action-name">win.add-game</property>
                 <property name="icon-name">list-add-symbolic</property>
+              </object>
+            </child>
+            <child>
+              <object class="GtkButton">
+                <property name="tooltip-text" translatable="yes">Save the library file, to restore every game after a reinstall</property>
+                <property name="action-name">win.export-library</property>
+                <child>
+                  <object class="GtkBox">
+                    <property name="spacing">6</property>
+                    <child>
+                      <object class="GtkImage">
+                        <property name="icon-name">document-save-symbolic</property>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkLabel">
+                        <property name="label" translatable="yes">Export library</property>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="GtkButton">
+                <property name="tooltip-text" translatable="yes">Console Mode: fullscreen view for controllers</property>
+                <property name="action-name">win.console-mode</property>
+                <property name="icon-name">input-gaming-symbolic</property>
               </object>
             </child>
           </object>

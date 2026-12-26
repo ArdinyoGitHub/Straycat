@@ -25,7 +25,7 @@ WATCHER_NAME = "org.kde.StatusNotifierWatcher"
 WATCHER_PATH = "/StatusNotifierWatcher"
 ITEM_PATH = "/StatusNotifierItem"
 MENU_PATH = "/MenuBar"
-ICON_NAME = "net.lutris.Lutris"
+ICON_NAME = "io.github.ArdinyoGitHub.Straycat"
 GAMES_IN_MENU = 10
 
 INTERFACES = Gio.DBusNodeInfo.new_for_xml("""

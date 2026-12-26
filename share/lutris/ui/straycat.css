@@ -1,0 +1,38 @@
+/* Straycat varsayilan koyu tema: vantablack'e yakin. Renkleri degistirmek icin asagidaki tanimlari duzenle. */
+@define-color sc_bg #030303;
+@define-color sc_surface #0a0a0a;
+@define-color sc_raised #121212;
+@define-color sc_border #1c1c1c;
+@define-color sc_fg #e4e4e4;
+
+@define-color theme_bg_color #030303;
+@define-color theme_base_color #0a0a0a;
+@define-color theme_fg_color #e4e4e4;
+@define-color theme_text_color #e4e4e4;
+@define-color borders #1c1c1c;
+@define-color theme_unfocused_bg_color #030303;
+@define-color theme_unfocused_base_color #0a0a0a;
+
+window, window.background, dialog, stack, scrolledwindow, viewport,
+headerbar, headerbar:backdrop, .sidebar, .sidebar list, .sidebar row,
+gridview, columnview, listview, list, actionbar > revealer > box, notebook > stack {
+  background-color: @sc_bg;
+  background-image: none;
+  color: @sc_fg;
+}
+
+popover > contents, popover > arrow, menu, textview text, entry, spinbutton,
+notebook > header, frame.notes-frame, .notes-frame {
+  background-color: @sc_surface;
+  background-image: none;
+  color: @sc_fg;
+}
+
+button:not(.flat):not(.suggested-action):not(.destructive-action), dropdown > button {
+  background-color: @sc_raised;
+  background-image: none;
+  border-color: @sc_border;
+  color: @sc_fg;
+}
+
+headerbar, separator, entry, popover > contents { border-color: @sc_border; }

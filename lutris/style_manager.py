@@ -5,6 +5,7 @@ from typing import List, Optional
 from gi.repository import Gdk, Gio, GLib, GObject, Gtk
 
 from lutris import settings
+from lutris.util import datapath
 from lutris.gui.widgets import NotificationSource
 from lutris.util.log import logger
 
@@ -51,6 +52,7 @@ class StyleManager(GObject.Object):
     _preferred_theme = "default"
     _system_theme = None
     _is_dark = False
+    _straycat_provider = None
     _dark_applied = None  # Track what we've actually applied to GTK, None = never applied
 
     def __init__(self):
@@ -58,6 +60,12 @@ class StyleManager(GObject.Object):
 
         self.gtksettings = Gtk.Settings.get_default()
         self._theme_provider = None
+        # Some system icon themes have symbolic icons GTK 4 cannot draw, leaving
+        # buttons with a broken-image sign, so Straycat uses Adwaita's.
+        display = Gdk.Display.get_default()
+        if display and Gtk.IconTheme.get_for_display(display).get_theme_name() != "Adwaita":
+            if os.path.isdir("/usr/share/icons/Adwaita"):
+                self.gtksettings.set_property("gtk-icon-theme-name", "Adwaita")
         self.preferred_theme = settings.read_setting("preferred_theme") or "default"
 
         Gio.DBusProxy.new_for_bus(
@@ -187,6 +195,7 @@ class StyleManager(GObject.Object):
             return  # Display not ready; _dark_applied stays None so we retry later
 
         self._dark_applied = is_dark
+        self._apply_straycat_theme(display, is_dark)
 
         # Remove previous theme override
         if self._theme_provider:
@@ -209,11 +218,21 @@ class StyleManager(GObject.Object):
         Gtk.StyleContext.add_provider_for_display(display, self._theme_provider, Gtk.STYLE_PROVIDER_PRIORITY_USER)  # type: ignore[attr-defined]
         logger.debug("Loaded theme '%s' variant=%s", base, variant)
 
+    def _apply_straycat_theme(self, display, is_dark: bool) -> None:
+        """Straycat's near-black palette, layered over whatever GTK theme is in use."""
+        if self._straycat_provider:
+            Gtk.StyleContext.remove_provider_for_display(display, self._straycat_provider)  # type: ignore[attr-defined]
+            self._straycat_provider = None
+        if is_dark:
+            self._straycat_provider = Gtk.CssProvider()
+            self._straycat_provider.load_from_path(os.path.join(datapath.get(), "ui", "straycat.css"))
+            Gtk.StyleContext.add_provider_for_display(  # type: ignore[attr-defined]
+                display, self._straycat_provider, Gtk.STYLE_PROVIDER_PRIORITY_USER + 2
+            )
+
     def _update_is_dark(self) -> None:
-        if self.is_dark_by_default:
-            is_dark = self.preferred_theme != "light"
-        else:
-            is_dark = self.preferred_theme == "dark"
+        # Straycat is dark unless the user explicitly picks the light theme
+        is_dark = self.preferred_theme != "light"
 
         # Always apply theme to GTK (handles startup where _is_dark == is_dark == False)
         self._apply_dark_theme(is_dark)
