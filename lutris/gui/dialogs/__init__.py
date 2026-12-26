@@ -18,6 +18,7 @@ from lutris.util import datapath
 from lutris.util.jobs import schedule_at_idle
 from lutris.util.log import get_log_contents, logger
 from lutris.util.strings import gtk_safe
+from lutris.straycat import __version__ as STRAYCAT_VERSION
 
 if TYPE_CHECKING:
     from lutris.config import LaunchConfigDict
@@ -360,7 +361,7 @@ class AboutDialog(GtkBuilderDialog):
     dialog: Gtk.AboutDialog
 
     def initialize(self, **kwargs: Any) -> None:
-        self.dialog.set_version(settings.VERSION)
+        self.dialog.set_version("%s (Lutris %s)" % (STRAYCAT_VERSION, settings.VERSION))
         # The dialog already links lutris.net; reaching the source or the issue
         # tracker from there took several more clicks (#6820).
         self.dialog.add_credit_section(_("Source code"), ["GitHub %s" % settings.GITHUB_URL])

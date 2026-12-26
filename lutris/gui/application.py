@@ -48,6 +48,7 @@ from lutris.installer import InstallationKind, get_installers
 from lutris.migrations import migrate
 from lutris.monitored_command import exec_command
 from lutris.runners import InvalidRunnerError, RunnerInstallationError, get_runner_names, import_runner
+from lutris.straycat import __version__ as STRAYCAT_VERSION
 from lutris.straycat import portable
 from lutris.services import get_enabled_services
 from lutris.startup import init_lutris, run_all_checks
@@ -479,7 +480,7 @@ class LutrisApplication(Gtk.Application):
         # Print Lutris version and exit
         if options.contains("version"):
             executable_name = os.path.basename(sys.argv[0])
-            print(executable_name + "-" + settings.VERSION)
+            print("straycat-%s (lutris-%s)" % (STRAYCAT_VERSION, settings.VERSION))
             logger.setLevel(logging.NOTSET)
             return 0
         return -1  # continue command line processes
@@ -507,7 +508,7 @@ class LutrisApplication(Gtk.Application):
         if options.contains("force"):
             self.force_updates = True
 
-        logger.info("Starting Lutris %s", settings.VERSION)
+        logger.info("Starting Straycat %s (Lutris %s)", STRAYCAT_VERSION, settings.VERSION)
         init_lutris()
         migrate()
 

@@ -6,11 +6,7 @@ import os
 import time
 from gettext import gettext as _
 
-import cairo
-import gi
-
-gi.require_version("PangoCairo", "1.0")
-from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango, PangoCairo
+from gi.repository import Gdk, GdkPixbuf, GLib, Graphene, Gsk, Gtk, Pango
 
 from lutris import settings
 from lutris.database import categories
@@ -42,6 +38,7 @@ class Gamepads:
         self.on_action = on_action
         self.devices = {}  # path -> (device, watch id)
         self.held = {}  # (path, axis) -> [action, next repeat time]
+        self.ignored = {}  # path -> identity of a device that is not a gamepad
         self.timers = []
         if evdev:
             self.scan()
@@ -60,9 +57,16 @@ class Gamepads:
             if path in self.devices:
                 continue
             try:
+                # Opening and closing input devices is slow enough to freeze the
+                # interface, so a rejected one is only opened again if it changes.
+                stat = os.stat(path)
+                identity = (stat.st_ino, stat.st_ctime_ns)
+                if self.ignored.get(path) == identity:
+                    continue
                 dev = evdev.InputDevice(path)
                 if e.BTN_SOUTH not in dev.capabilities().get(e.EV_KEY, []):
                     dev.close()
+                    self.ignored[path] = identity
                     continue
             except OSError:
                 continue
@@ -138,6 +142,54 @@ class Gamepads:
         return True
 
 
+def rgba(r, g, b, a=1.0):
+    color = Gdk.RGBA()
+    color.red, color.green, color.blue, color.alpha = r, g, b, a
+    return color
+
+
+def rect(x, y, w, h):
+    return Graphene.Rect().init(x, y, w, h)
+
+
+def rounded(x, y, w, h, radius):
+    # Keep hold of the struct: the one init_from_rect() returns does not own its memory
+    shape = Gsk.RoundedRect()
+    shape.init_from_rect(rect(x, y, w, h), radius)
+    return shape
+
+
+def point(x, y):
+    return Graphene.Point().init(x, y)
+
+
+def gradient(snapshot, area, start, end, *stops):
+    """Fill 'area' with a gradient; each stop is (offset, (r, g, b, a))."""
+    color_stops = []
+    for offset, color in stops:
+        stop = Gsk.ColorStop()
+        stop.offset, stop.color = offset, rgba(*color)
+        color_stops.append(stop)
+    snapshot.append_linear_gradient(rect(*area), point(*start), point(*end), color_stops)
+
+
+def fill_rounded(snapshot, x, y, w, h, radius, color):
+    snapshot.push_rounded_clip(rounded(x, y, w, h, radius))
+    snapshot.append_color(rgba(*color), rect(x, y, w, h))
+    snapshot.pop()
+
+
+class Canvas(Gtk.Widget):
+    """Draws with GTK's scene graph, so scaling and blending happen on the GPU."""
+
+    def __init__(self, render):
+        super().__init__(hexpand=True, vexpand=True)
+        self.render = render
+
+    def do_snapshot(self, snapshot):
+        self.render(snapshot, self.get_width(), self.get_height())
+
+
 class ConsoleWindow(Gtk.ApplicationWindow):
     def __init__(self, application):
         super().__init__(application=application, title=_("Straycat Console Mode"))
@@ -154,8 +206,8 @@ class ConsoleWindow(Gtk.ApplicationWindow):
         self.games, self.favorites = [], set()
         self.reload()
 
-        self.area = Gtk.DrawingArea()
-        self.area.set_draw_func(self.on_draw)
+        self.gliding = None  # [tick callback id, time of the last frame]
+        self.area = Canvas(self.render)
         click = Gtk.GestureClick(button=1)
         click.connect("pressed", self.on_click)
         self.area.add_controller(click)
@@ -169,7 +221,7 @@ class ConsoleWindow(Gtk.ApplicationWindow):
         self.connect("close-request", self.on_close)
 
         self.pads = Gamepads(self.on_pad)
-        self.timers = [GLib.timeout_add(16, self.animate), GLib.timeout_add_seconds(1, self.tick)]
+        self.timers = [GLib.timeout_add_seconds(1, self.tick)]
         self.stopped_registration = GAME_STOPPED.register(self.on_game_stopped)
 
     def on_close(self, *_args):
@@ -236,6 +288,7 @@ class ConsoleWindow(Gtk.ApplicationWindow):
         if self.session and str(game.id) == self.session["id"]:
             self.session = None
             self.reload()
+            self.glide()
             self.present()
             self.area.queue_draw()
 
@@ -264,6 +317,7 @@ class ConsoleWindow(Gtk.ApplicationWindow):
 
     def move(self, step):
         self.index = max(0, min(len(self.visible()) - 1, self.index + step))
+        self.glide()
 
     def stop_game(self):
         if not self.session["confirm"]:
@@ -347,12 +401,23 @@ class ConsoleWindow(Gtk.ApplicationWindow):
 
     # ----- timers
 
-    def animate(self):
+    def glide(self):
+        """Animate the carousel towards the selection, one step per displayed frame."""
+        if not self.gliding and self.scroll != self.index:
+            self.gliding = [self.area.add_tick_callback(self.animate), None]
+
+    def animate(self, _widget, clock):
+        now = clock.get_frame_time() / 1e6
+        elapsed = now - self.gliding[1] if self.gliding[1] else 1 / 60
+        self.gliding[1] = now
         delta = self.index - self.scroll
-        if abs(delta) > 0.001:
-            self.scroll += delta * 0.22
-            self.area.queue_draw()
-        return True
+        done = abs(delta) <= 0.002
+        # Time based, so the speed is the same at any frame rate
+        self.scroll = float(self.index) if done else self.scroll + delta * (1 - math.exp(-elapsed / 0.065))
+        self.area.queue_draw()
+        if done:
+            self.gliding = None
+        return not done
 
     def tick(self):
         if self.session:
@@ -366,6 +431,7 @@ class ConsoleWindow(Gtk.ApplicationWindow):
                 self.notify_user(_("The game did not start. Check its log in Straycat."))
         elif int(time.time()) % 10 == 0:
             self.reload()
+            self.glide()
         self.area.queue_draw()
         return True
 
@@ -384,36 +450,27 @@ class ConsoleWindow(Gtk.ApplicationWindow):
             return None
         if key not in self.images:
             try:
-                self.images[key] = GdkPixbuf.Pixbuf.new_from_file_at_size(key[0], 900, 900)
+                pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_size(key[0], 900, 900)
+                self.images[key] = Gdk.Texture.new_for_pixbuf(pixbuf)
             except GLib.Error:
                 self.images[key] = None
         return self.images[key]
 
     @staticmethod
-    def paint_cover(cr, pixbuf, x, y, w, h, alpha=1.0):
-        scale = max(w / pixbuf.get_width(), h / pixbuf.get_height())
-        cr.save()
-        cr.rectangle(x, y, w, h)
-        cr.clip()
-        cr.translate(x + (w - pixbuf.get_width() * scale) / 2, y + (h - pixbuf.get_height() * scale) / 2)
-        cr.scale(scale, scale)
-        Gdk.cairo_set_source_pixbuf(cr, pixbuf, 0, 0)
-        cr.paint_with_alpha(alpha)
-        cr.restore()
+    def paint_cover(snapshot, texture, x, y, w, h, alpha=1.0):
+        scale = max(w / texture.get_width(), h / texture.get_height())
+        width, height = texture.get_width() * scale, texture.get_height() * scale
+        snapshot.push_clip(rect(x, y, w, h))
+        snapshot.push_opacity(alpha)
+        snapshot.append_scaled_texture(texture, Gsk.ScalingFilter.TRILINEAR,
+                                       rect(x + (w - width) / 2, y + (h - height) / 2, width, height))
+        snapshot.pop()
+        snapshot.pop()
 
-    @staticmethod
-    def rounded(cr, x, y, w, h, r):
-        cr.new_sub_path()
-        for cx, cy, a in ((x + w - r, y + r, -0.5), (x + w - r, y + h - r, 0),
-                          (x + r, y + h - r, 0.5), (x + r, y + r, 1)):
-            cr.arc(cx, cy, r, a * math.pi, (a + 0.5) * math.pi)
-        cr.close_path()
-
-    @staticmethod
-    def text(cr, string, x, y, size, color=(1, 1, 1), alpha=1.0, bold=False,
+    def text(self, snapshot, string, x, y, size, color=(1, 1, 1), alpha=1.0, bold=False,
              width=None, align="left", lines=1):
         """Draw text with its top at y; x is the left, centre or right edge. Returns its width."""
-        layout = PangoCairo.create_layout(cr)
+        layout = self.area.create_pango_layout(None)
         font = Pango.FontDescription("Sans Bold" if bold else "Sans")
         font.set_absolute_size(max(size, 1) * Pango.SCALE)
         layout.set_font_description(font)
@@ -427,66 +484,49 @@ class ConsoleWindow(Gtk.ApplicationWindow):
                                   "right": Pango.Alignment.RIGHT}[align])
         tw = layout.get_pixel_size()[0]
         box = width or tw
-        cr.move_to(x - {"left": 0, "center": box / 2, "right": box}[align], y)
-        cr.set_source_rgba(*color, alpha)
-        PangoCairo.show_layout(cr, layout)
+        snapshot.save()
+        snapshot.translate(point(x - {"left": 0, "center": box / 2, "right": box}[align], y))
+        snapshot.append_layout(layout, rgba(*color, alpha))
+        snapshot.restore()
         return tw
 
-    def tile(self, cr, game, x, y, w, h, u, alpha):
-        cr.save()
-        self.rounded(cr, x, y, w, h, 18 * u)
-        cr.clip()
+    def tile(self, snapshot, game, x, y, w, h, u, alpha):
+        snapshot.push_rounded_clip(rounded(x, y, w, h, 18 * u))
         cover = self.image(game, "cover") or self.image(game, "banner")
         if cover:
-            self.paint_cover(cr, cover, x, y, w, h, alpha)
+            self.paint_cover(snapshot, cover, x, y, w, h, alpha)
         else:
             digest = hashlib.md5(game["slug"].encode()).digest()
-            gradient = cairo.LinearGradient(x, y, x + w, y + h)
             a = [0.15 + digest[i] / 255 * 0.45 for i in range(3)]
-            gradient.add_color_stop_rgba(0, *a, alpha)
-            gradient.add_color_stop_rgba(1, a[2] * 0.3, a[0] * 0.3, a[1] * 0.45, alpha)
-            cr.set_source(gradient)
-            cr.paint()
-            self.text(cr, game["name"], x + w / 2, y + h * 0.38, w * 0.12, alpha=alpha, bold=True,
+            gradient(snapshot, (x, y, w, h), (x, y), (x + w, y + h),
+                     (0, (*a, alpha)), (1, (a[2] * 0.3, a[0] * 0.3, a[1] * 0.45, alpha)))
+            self.text(snapshot, game["name"], x + w / 2, y + h * 0.38, w * 0.12, alpha=alpha, bold=True,
                       width=w * 0.86, align="center", lines=3)
-        cr.restore()
+        snapshot.pop()
 
-    def on_draw(self, _area, cr, width, height):
-        self.render(cr, width, height)
-
-    def render(self, cr, W, H):
+    def render(self, snapshot, W, H):
         u = min(H / 1080, W / 1600)  # design units: 1080p, shrunk on narrow screens
         margin = 96 * u
         self.hits = []
         game = self.current()
 
-        background = cairo.LinearGradient(0, 0, W, H)
-        background.add_color_stop_rgb(0, 0.035, 0.035, 0.04)
-        background.add_color_stop_rgb(1, 0.0, 0.0, 0.0)
-        cr.set_source(background)
-        cr.paint()
+        gradient(snapshot, (0, 0, W, H), (0, 0), (W, H), (0, (0.035, 0.035, 0.04, 1)), (1, (0, 0, 0, 1)))
         if game:
             art = self.image(game, "banner") or self.image(game, "cover")
             if art:
-                self.paint_cover(cr, art, 0, 0, W, H, 0.30)
-        shade = cairo.LinearGradient(0, H * 0.35, 0, H)
-        shade.add_color_stop_rgba(0, 0, 0, 0, 0)
-        shade.add_color_stop_rgba(1, 0, 0, 0, 0.85)
-        cr.set_source(shade)
-        cr.paint()
+                self.paint_cover(snapshot, art, 0, 0, W, H, 0.30)
+        gradient(snapshot, (0, 0, W, H), (0, H * 0.35), (0, H), (0, (0, 0, 0, 0)), (1, (0, 0, 0, 0.85)))
 
         # top bar: tabs and clock
         x = margin
         for i, name in enumerate(tab_names()):
-            width = self.text(cr, name, x, 56 * u, 32 * u, alpha=1 if i == self.tab else 0.45,
+            width = self.text(snapshot, name, x, 56 * u, 32 * u, alpha=1 if i == self.tab else 0.45,
                               bold=i == self.tab)
             if i == self.tab:
-                cr.set_source_rgb(*ACCENT)
-                cr.rectangle(x, 108 * u, width, 5 * u)
-                cr.fill()
+                snapshot.append_color(rgba(*ACCENT), rect(x, 108 * u, width, 5 * u))
             self.hits.append((x, 40 * u, width, 80 * u, lambda i=i: self.switch_tab(i)))
             x += width + 56 * u
-        self.text(cr, time.strftime("%H:%M"), W - margin, 52 * u, 40 * u, align="right")
+        self.text(snapshot, time.strftime("%H:%M"), W - margin, 52 * u, 40 * u, align="right")
 
         # carousel
         games = self.visible()
@@ -503,17 +543,16 @@ class ConsoleWindow(Gtk.ApplicationWindow):
             if cx + w / 2 < 0 or cx - w / 2 > W:
                 continue
             tx, ty = cx - w / 2, centre_y - h / 2
-            self.tile(cr, item, tx, ty, w, h, u, 0.35 if off < -0.5 else 1.0)
+            self.tile(snapshot, item, tx, ty, w, h, u, 0.35 if off < -0.5 else 1.0)
             if i == self.index:
-                self.rounded(cr, tx - 7 * u, ty - 7 * u, w + 14 * u, h + 14 * u, 23 * u)
-                cr.set_source_rgb(*ACCENT)
-                cr.set_line_width(5 * u)
-                cr.stroke()
+                # 5 units wide, centred 7 units outside the tile
+                outline = rounded(tx - 9.5 * u, ty - 9.5 * u, w + 19 * u, h + 19 * u, 25.5 * u)
+                snapshot.append_border(outline, [5 * u] * 4, [rgba(*ACCENT)] * 4)
             self.hits.append((tx, ty, w, h, lambda i=i: self.click_tile(i)))
 
         if game:
             y = centre_y + tile_h * big / 2 + 40 * u
-            self.text(cr, game["name"], margin, y, 56 * u, bold=True, width=W - 2 * margin)
+            self.text(snapshot, game["name"], margin, y, 56 * u, bold=True, width=W - 2 * margin)
             details = [(game["runner"] or "").title()]
             if str(game["year"] or "").strip():
                 details.append(str(game["year"]))
@@ -521,68 +560,64 @@ class ConsoleWindow(Gtk.ApplicationWindow):
             details.append(_("%.1f hours played") % hours if hours else _("Not played yet"))
             if str(game["id"]) in self.favorites:
                 details.append("★ " + _("Favorite"))
-            self.text(cr, "   •   ".join(details), margin, y + 80 * u, 28 * u, alpha=0.7)
+            self.text(snapshot, "   •   ".join(details), margin, y + 80 * u, 28 * u, alpha=0.7)
         else:
             empty = [_("No installed games. Add one in Straycat."),
                      _("No favorites yet. Select a game and press Y (F on keyboard)."),
                      _("Nothing played yet.")][self.tab]
-            self.text(cr, empty, W / 2, H / 2, 34 * u, alpha=0.7, width=W - 2 * margin, align="center")
+            self.text(snapshot, empty, W / 2, H / 2, 34 * u, alpha=0.7, width=W - 2 * margin, align="center")
 
-        self.hints(cr, W, H, u, [("A", _("Play"), "accept"), ("Y", _("Favorite"), "favorite"),
+        self.hints(snapshot, W, H, u, [("A", _("Play"), "accept"), ("Y", _("Favorite"), "favorite"),
                                  ("LB RB", _("Tabs"), "next_tab"), ("☰", _("Menu"), "menu")])
 
         if self.menu is not None:
-            self.draw_menu(cr, W, H, u)
+            self.draw_menu(snapshot, W, H, u)
         if self.session:
-            self.draw_session(cr, W, H, u)
+            self.draw_session(snapshot, W, H, u)
         if time.monotonic() < self.toast[1]:
-            self.text(cr, self.toast[0], W / 2, 150 * u, 28 * u, width=W * 0.8, align="center")
+            self.text(snapshot, self.toast[0], W / 2, 150 * u, 28 * u, width=W * 0.8, align="center")
 
-    def hints(self, cr, W, H, u, hints):
+    def hints(self, snapshot, W, H, u, hints):
         x, y = W - 96 * u, H - 76 * u
         for button, label, action in reversed(hints):
             right = x
-            x -= self.text(cr, label, x, y + 4 * u, 26 * u, alpha=0.8, align="right") + 14 * u
+            x -= self.text(snapshot, label, x, y + 4 * u, 26 * u, alpha=0.8, align="right") + 14 * u
             width = max(44 * u, len(button) * 19 * u)
             x -= width
-            self.rounded(cr, x, y, width, 44 * u, 22 * u)
-            cr.set_source_rgba(1, 1, 1, 0.18)
-            cr.fill()
-            self.text(cr, button, x + width / 2, y + 8 * u, 22 * u, bold=True, width=width, align="center")
+            fill_rounded(snapshot, x, y, width, 44 * u, 22 * u, (1, 1, 1, 0.18))
+            self.text(snapshot, button, x + width / 2, y + 8 * u, 22 * u, bold=True, width=width, align="center")
             self.hits.append((x, y, right - x, 44 * u, lambda a=action: self.act(a)))
             x -= 44 * u
 
-    def dim(self, cr, alpha):
-        cr.set_source_rgba(0, 0, 0, alpha)
-        cr.paint()
+    def dim(self, snapshot, W, H, alpha):
+        snapshot.append_color(rgba(0, 0, 0, alpha), rect(0, 0, W, H))
         self.hits = []
 
-    def draw_menu(self, cr, W, H, u):
-        self.dim(cr, 0.7)
+    def draw_menu(self, snapshot, W, H, u):
+        self.dim(snapshot, W, H, 0.7)
         items = self.menu_items()
         width, row = 620 * u, 88 * u
         x, y = (W - width) / 2, (H - row * len(items)) / 2
         for i, (label, _callback) in enumerate(items):
             top = y + i * row
-            self.rounded(cr, x, top, width, row - 12 * u, 16 * u)
-            cr.set_source_rgba(*(ACCENT if i == self.menu else (1, 1, 1)), 0.9 if i == self.menu else 0.08)
-            cr.fill()
-            self.text(cr, label, W / 2, top + 20 * u, 30 * u, bold=i == self.menu, width=width, align="center")
+            color = (*ACCENT, 0.9) if i == self.menu else (1, 1, 1, 0.08)
+            fill_rounded(snapshot, x, top, width, row - 12 * u, 16 * u, color)
+            self.text(snapshot, label, W / 2, top + 20 * u, 30 * u, bold=i == self.menu, width=width, align="center")
             self.hits.append((x, top, width, row, lambda i=i: self.click_menu(i)))
 
-    def draw_session(self, cr, W, H, u):
-        self.dim(cr, 0.98)
+    def draw_session(self, snapshot, W, H, u):
+        self.dim(snapshot, W, H, 0.98)
         seen = self.session["seen"]
-        self.text(cr, _("Now playing") if seen else self.launch_status(), W / 2, H * 0.36, 32 * u, alpha=0.6,
+        self.text(snapshot, _("Now playing") if seen else self.launch_status(), W / 2, H * 0.36, 32 * u, alpha=0.6,
                   width=W * 0.8, align="center")
-        self.text(cr, self.session["name"], W / 2, H * 0.43, 64 * u, bold=True, width=W * 0.8, align="center")
+        self.text(snapshot, self.session["name"], W / 2, H * 0.43, 64 * u, bold=True, width=W * 0.8, align="center")
         if self.session["confirm"]:
-            self.text(cr, _("Press X again to force close. Unsaved progress will be lost."),
+            self.text(snapshot, _("Press X again to force close. Unsaved progress will be lost."),
                       W / 2, H * 0.58, 30 * u, color=(1.0, 0.6, 0.4), width=W * 0.8, align="center")
         hints = [("B", _("Back to library"), "back")]
         if seen:
             hints.insert(0, ("X", _("Close game"), "options"))
-        self.hints(cr, W, H, u, hints)
+        self.hints(snapshot, W, H, u, hints)
 
     def launch_status(self):
         for game in self.get_application().get_running_games():
@@ -595,6 +630,7 @@ class ConsoleWindow(Gtk.ApplicationWindow):
             self.play()
         else:
             self.index = i
+            self.glide()
 
     def click_menu(self, i):
         self.menu = i
