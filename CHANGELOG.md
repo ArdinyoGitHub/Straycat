@@ -2,6 +2,12 @@
 
 Straycat's own versions. The Lutris version it is based on is separate.
 
+## 0.3.0 - 2026-12-26
+
+- Console mode uses Steam's wide library art as the background of Steam games, when
+  the Steam client has it cached.
+- Console mode shows the game's icon after its name.
+
 ## 0.2.0 - 2026-12-26
 
 - Games without cover art show the Straycat logo instead of a grey tile. Its colour

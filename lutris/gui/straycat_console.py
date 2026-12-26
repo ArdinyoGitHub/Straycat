@@ -12,9 +12,10 @@ from lutris.database import categories
 from lutris.database.games import get_games
 from lutris.game import GAME_STOPPED, Game
 from lutris.gui.views.store_item import StoreItem
-from lutris.services.base import LutrisBanner, LutrisCoverart
+from lutris.services.base import LutrisBanner, LutrisCoverart, LutrisIcon
 from lutris.services.service_media import resolve_media_path
 from lutris.straycat import placeholder
+from lutris.straycat.hero import steam_hero_path
 from lutris.util.log import logger
 
 try:
@@ -438,19 +439,25 @@ class ConsoleWindow(Gtk.ApplicationWindow):
     # ----- drawing
 
     def image(self, game, kind):
-        """The cover or banner of a game, found the way the main window finds it."""
+        """The cover, banner or icon of a game, found the way the main window finds it,
+        or Steam's hero image."""
         wanted = (game["id"], kind)
         if wanted not in self.art_paths:
-            media = {"cover": LutrisCoverart, "banner": LutrisBanner}[kind]()
-            found = resolve_media_path(StoreItem(game, None, media).get_media_paths())
+            if kind == "hero":
+                path = steam_hero_path(game)
+            else:
+                media = {"cover": LutrisCoverart, "banner": LutrisBanner, "icon": LutrisIcon}[kind]()
+                found = resolve_media_path(StoreItem(game, None, media).get_media_paths())
+                path = found.path if found.exists else None
             # The modification time makes a replaced file load again.
-            self.art_paths[wanted] = (found.path, os.path.getmtime(found.path)) if found.exists else None
+            self.art_paths[wanted] = (path, os.path.getmtime(path)) if path else None
         key = self.art_paths[wanted]
         if not key:
             return None
         if key not in self.images:
             try:
-                pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_size(key[0], 900, 900)
+                limit = 1920 if kind == "hero" else 900
+                pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_size(key[0], limit, limit)
                 self.images[key] = Gdk.Texture.new_for_pixbuf(pixbuf)
             except GLib.Error:
                 self.images[key] = None
@@ -515,9 +522,11 @@ class ConsoleWindow(Gtk.ApplicationWindow):
 
         gradient(snapshot, (0, 0, W, H), (0, 0), (W, H), (0, (0.035, 0.035, 0.04, 1)), (1, (0, 0, 0, 1)))
         if game:
-            art = self.image(game, "banner") or self.image(game, "cover")
+            hero = self.image(game, "hero")
+            art = hero or self.image(game, "banner") or self.image(game, "cover")
             if art:
-                self.paint_cover(snapshot, art, 0, 0, W, H, 0.30)
+                # The hero is sharp enough to show more of; the others are upscaled
+                self.paint_cover(snapshot, art, 0, 0, W, H, 0.50 if hero else 0.30)
         gradient(snapshot, (0, 0, W, H), (0, H * 0.35), (0, H), (0, (0, 0, 0, 0)), (1, (0, 0, 0, 0.85)))
 
         # top bar: tabs and clock
@@ -555,7 +564,12 @@ class ConsoleWindow(Gtk.ApplicationWindow):
 
         if game:
             y = centre_y + tile_h * big / 2 + 40 * u
-            self.text(snapshot, game["name"], margin, y, 56 * u, bold=True, width=W - 2 * margin)
+            icon = self.image(game, "icon")
+            size, gap_icon = 56 * u, 20 * u
+            room = W - 2 * margin - (size + gap_icon if icon else 0)
+            name_width = self.text(snapshot, game["name"], margin, y, 56 * u, bold=True, width=room)
+            if icon:
+                self.paint_cover(snapshot, icon, margin + name_width + gap_icon, y + 5 * u, size, size)
             details = [(game["runner"] or "").title()]
             if str(game["year"] or "").strip():
                 details.append(str(game["year"]))
