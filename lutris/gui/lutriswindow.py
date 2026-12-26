@@ -36,6 +36,7 @@ from lutris.game import (
 )
 from lutris.gui import dialogs
 from lutris.gui.addgameswindow import AddGamesWindow
+from lutris.gui.config.add_game_dialog import AddGameDialog
 from lutris.gui.config.edit_saved_search import SearchFiltersBox
 from lutris.gui.config.preferences_dialog import PreferencesDialog
 from lutris.gui.dialogs import ClientLoginDialog, ErrorDialog, QuestionDialog, get_error_handler, register_error_handler
@@ -172,7 +173,7 @@ class LutrisWindow(Gtk.ApplicationWindow, DialogLaunchUIDelegate, DialogInstallU
         self._filter_popover = None
 
         # Setup Drag and drop (GTK 4 style)
-        drop_target = Gtk.DropTarget.new(Gio.File, Gdk.DragAction.COPY)
+        drop_target = Gtk.DropTarget.new(Gdk.FileList, Gdk.DragAction.COPY)
         drop_target.connect("drop", self.on_drag_drop)
         self.add_controller(drop_target)
 
@@ -375,10 +376,15 @@ class LutrisWindow(Gtk.ApplicationWindow, DialogLaunchUIDelegate, DialogInstallU
 
     def on_drag_drop(self, drop_target, value, x, y):
         """Handler for drop event (GTK 4 DropTarget "drop" signal)"""
-        file_path = value.get_path()
-        if file_path:
-            dialog = ImportGameDialog([file_path], parent=self)
-            dialog.present()
+        paths = [f.get_path() for f in value.get_files() if f.get_path()]
+        others = []
+        for path in paths:
+            if path.lower().endswith(".exe"):
+                AddGameDialog(parent=self, exe=path).present()
+            else:
+                others.append(path)
+        if others:
+            ImportGameDialog(others, parent=self).present()
         return True
 
     def load_filters(self):

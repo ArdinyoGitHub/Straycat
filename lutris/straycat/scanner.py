@@ -24,6 +24,14 @@ def key(text):
     return re.sub(r"[^a-z0-9]", "", text.lower())
 
 
+def title_for_exe(exe):
+    """A game name guessed from the folder of 'exe', skipping folders like Bin32."""
+    folder = os.path.dirname(exe)
+    while re.fullmatch(r"(bin|binaries|win|x)?(32|64|86)?", os.path.basename(folder), re.I) and folder != "/":
+        folder = os.path.dirname(folder)
+    return clean_title(os.path.basename(folder)) or clean_title(os.path.basename(exe)[:-4])
+
+
 def find_exes(top):
     for root, dirs, files in os.walk(top):
         depth = os.path.relpath(root, top).count(os.sep)

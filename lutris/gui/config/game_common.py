@@ -61,6 +61,7 @@ class GameDialogCommon(SavableModelessDialog, DialogInstallUIDelegate):
         self.advanced_switch_widgets = []
         self.header_bar_widgets = []
         self.game_box = None
+        self.hidden_game_options: tuple = ()
         self.system_box: SystemConfigBox = None
         self.runner_name = None
         self.lutris_config: LutrisConfig = None
@@ -233,6 +234,10 @@ class GameDialogCommon(SavableModelessDialog, DialogInstallUIDelegate):
             )
         else:
             self._build_missing_options_tab(self.no_runner_label, _("Game options"))
+
+        # Options a dialog already asks for elsewhere (the tab is generated later, so this is in time)
+        if self.game_box and self.hidden_game_options:
+            self.game_box.options = [o for o in self.game_box.options if o["option"] not in self.hidden_game_options]
 
     def _build_runner_tab(self) -> None:
         if self.runner_name:

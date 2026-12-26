@@ -2,6 +2,12 @@
 
 Straycat's own versions. The Lutris version it is based on is separate.
 
+## 0.5.0 - 2026-12-27
+
+- Drop .exe files on the main window to add them as Windows games, with the name and
+  executable already filled in.
+- Adding a game by hand asks for the Wine prefix only once, on the first tab.
+
 ## 0.4.0 - 2026-12-26
 
 - The Sources and Runners sections of the sidebar end with an Add entry, which opens
