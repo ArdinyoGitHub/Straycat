@@ -16,6 +16,8 @@ from lutris.services.base import LutrisBanner, LutrisCoverart, LutrisIcon
 from lutris.services.service_media import resolve_media_path
 from lutris.straycat import placeholder
 from lutris.straycat.hero import steam_hero_path
+from lutris.util.gamecontrollerdb import GameControllerDB
+from lutris.util.joypad import get_sdl_identifier
 from lutris.util.log import logger
 
 try:
@@ -32,12 +34,51 @@ def tab_names():
     return [_("All Games"), _("Favorites"), _("Recent")]
 
 
+# What each button of the SDL mapping does, named after its place on an Xbox pad
+SDL_ACTIONS = {
+    "a": "accept", "b": "back", "x": "options", "y": "favorite",
+    "leftshoulder": "prev_tab", "rightshoulder": "next_tab",
+    "start": "menu", "back": "menu",
+    "dpleft": "left", "dpright": "right", "dpup": "up", "dpdown": "down",
+}
+
+
+def button_actions(dev):
+    """Map the key codes of a gamepad to actions.
+
+    Key codes do not tell where a button is: plain HID pads just number them, so the
+    SDL controller database is asked first."""
+    try:
+        mapping = GameControllerDB()[get_sdl_identifier(dev.info)]
+    except (OSError, KeyError, ValueError):
+        # Unknown pad: assume the Linux gamepad layout. Sony pads report the two
+        # upper face buttons the other way round.
+        sony = dev.info.vendor == 0x054C
+        return {
+            e.BTN_SOUTH: "accept", e.BTN_EAST: "back",
+            0x133: "favorite" if sony else "options",
+            0x134: "options" if sony else "favorite",
+            e.BTN_TL: "prev_tab", e.BTN_TR: "next_tab",
+            e.BTN_START: "menu", e.BTN_SELECT: "menu",
+            e.BTN_DPAD_LEFT: "left", e.BTN_DPAD_RIGHT: "right",
+            e.BTN_DPAD_UP: "up", e.BTN_DPAD_DOWN: "down",
+        }
+    # SDL numbers buttons from BTN_JOYSTICK up, then the codes below it
+    codes = sorted(dev.capabilities().get(e.EV_KEY, []), key=lambda c: (c < e.BTN_JOYSTICK, c))
+    actions = {}
+    for name, source in mapping.keys.items():
+        # "b3" is button 3; d-pads on hats ("h0.1") arrive as axes and need no entry
+        if name in SDL_ACTIONS and source.startswith("b") and int(source[1:]) < len(codes):
+            actions[codes[int(source[1:])]] = SDL_ACTIONS[name]
+    return actions
+
+
 class Gamepads:
     """Reads every connected gamepad without grabbing it, so games still get input."""
 
     def __init__(self, on_action):
         self.on_action = on_action
-        self.devices = {}  # path -> (device, watch id)
+        self.devices = {}  # path -> (device, watch id, {key code: action})
         self.held = {}  # (path, axis) -> [action, next repeat time]
         self.ignored = {}  # path -> identity of a device that is not a gamepad
         self.timers = []
@@ -73,11 +114,11 @@ class Gamepads:
                 continue
             watch = GLib.io_add_watch(dev.fd, GLib.PRIORITY_DEFAULT,
                                       GLib.IO_IN | GLib.IO_HUP | GLib.IO_ERR, self.read, path)
-            self.devices[path] = (dev, watch)
+            self.devices[path] = (dev, watch, button_actions(dev))
         return True
 
     def drop(self, path):
-        dev, _watch = self.devices.pop(path)
+        dev = self.devices.pop(path)[0]
         dev.close()
         self.held = {k: v for k, v in self.held.items() if k[0] != path}
 
@@ -98,18 +139,7 @@ class Gamepads:
 
     def handle(self, path, dev, ev):
         if ev.type == e.EV_KEY:
-            # Sony pads report the two upper face buttons the other way round.
-            sony = dev.info.vendor == 0x054C
-            buttons = {
-                e.BTN_SOUTH: "accept", e.BTN_EAST: "back",
-                0x133: "favorite" if sony else "options",
-                0x134: "options" if sony else "favorite",
-                e.BTN_TL: "prev_tab", e.BTN_TR: "next_tab",
-                e.BTN_START: "menu", e.BTN_SELECT: "menu",
-                e.BTN_DPAD_LEFT: "left", e.BTN_DPAD_RIGHT: "right",
-                e.BTN_DPAD_UP: "up", e.BTN_DPAD_DOWN: "down",
-            }
-            action = buttons.get(ev.code)
+            action = self.devices[path][2].get(ev.code)
             if not action:
                 return
             if action in ("left", "right", "up", "down"):

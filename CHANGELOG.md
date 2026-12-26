@@ -2,6 +2,11 @@
 
 Straycat's own versions. The Lutris version it is based on is separate.
 
+## 0.3.1 - 2026-12-26
+
+- Console mode reads button positions from the SDL controller database. On pads such
+  as the Logitech F710 in DirectInput mode, buttons did the wrong things.
+
 ## 0.3.0 - 2026-12-26
 
 - Console mode uses Steam's wide library art as the background of Steam games, when
