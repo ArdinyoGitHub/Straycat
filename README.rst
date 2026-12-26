@@ -63,9 +63,8 @@ Current limitations
   Save backup is planned.
 * The folder scanner's rules were tuned on one game collection. Check its
   suggestions before adding.
-* Importing GOG, Epic and Amazon games from Heroic has only been tested with
-  made-up data.
-* Console mode has not been tested with a physical gamepad.
+* Importing GOG, Epic and Amazon games from Heroic are still in test
+though still available
 * Much of the interface and documentation still says "Lutris".
 
 Running from source
