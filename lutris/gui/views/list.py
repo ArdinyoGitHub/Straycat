@@ -243,6 +243,7 @@ class GameListView(Gtk.ColumnView, GameView):  # type:ignore[misc]
                 is_installed=item.installed,
                 show_platform_badges=False,
                 show_missing_badge=self._show_badges,
+                name=item.name,
             )
 
         def on_unbind(_factory, list_item):
@@ -277,6 +278,7 @@ class GameListView(Gtk.ColumnView, GameView):  # type:ignore[misc]
                 is_installed=item.installed,
                 show_platform_badges=False,
                 show_missing_badge=self._show_badges,
+                name=item.name,
             )
 
     @staticmethod

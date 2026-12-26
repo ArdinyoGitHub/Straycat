@@ -150,6 +150,7 @@ class GameGridView(Gtk.GridView, GameView):  # type:ignore[misc]
                 is_installed=item.installed,
                 show_platform_badges=self._show_badges,
                 show_missing_badge=self._show_badges,
+                name=item.name,
             )
             # Re-apply the launching CSS class if this game is mid-bounce and
             # scrolled back into view.
@@ -198,6 +199,7 @@ class GameGridView(Gtk.GridView, GameView):  # type:ignore[misc]
                 is_installed=item.installed,
                 show_platform_badges=self._show_badges,
                 show_missing_badge=self._show_badges,
+                name=item.name,
             )
 
     @staticmethod

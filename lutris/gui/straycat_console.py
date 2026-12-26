@@ -1,6 +1,5 @@
 """Console Mode: a fullscreen, controller-driven view of the library."""
 
-import hashlib
 import math
 import os
 import time
@@ -15,6 +14,7 @@ from lutris.game import GAME_STOPPED, Game
 from lutris.gui.views.store_item import StoreItem
 from lutris.services.base import LutrisBanner, LutrisCoverart
 from lutris.services.service_media import resolve_media_path
+from lutris.straycat import placeholder
 from lutris.util.log import logger
 
 try:
@@ -456,6 +456,12 @@ class ConsoleWindow(Gtk.ApplicationWindow):
                 self.images[key] = None
         return self.images[key]
 
+    def placeholder(self, name):
+        path = placeholder.path(name, (600, 900))
+        if path not in self.images:
+            self.images[path] = Gdk.Texture.new_for_pixbuf(GdkPixbuf.Pixbuf.new_from_file(path))
+        return self.images[path]
+
     @staticmethod
     def paint_cover(snapshot, texture, x, y, w, h, alpha=1.0):
         scale = max(w / texture.get_width(), h / texture.get_height())
@@ -496,11 +502,8 @@ class ConsoleWindow(Gtk.ApplicationWindow):
         if cover:
             self.paint_cover(snapshot, cover, x, y, w, h, alpha)
         else:
-            digest = hashlib.md5(game["slug"].encode()).digest()
-            a = [0.15 + digest[i] / 255 * 0.45 for i in range(3)]
-            gradient(snapshot, (x, y, w, h), (x, y), (x + w, y + h),
-                     (0, (*a, alpha)), (1, (a[2] * 0.3, a[0] * 0.3, a[1] * 0.45, alpha)))
-            self.text(snapshot, game["name"], x + w / 2, y + h * 0.38, w * 0.12, alpha=alpha, bold=True,
+            self.paint_cover(snapshot, self.placeholder(game["name"]), x, y, w, h, alpha)
+            self.text(snapshot, game["name"], x + w / 2, y + h * 0.72, w * 0.10, alpha=alpha, bold=True,
                       width=w * 0.86, align="center", lines=3)
         snapshot.pop()
 

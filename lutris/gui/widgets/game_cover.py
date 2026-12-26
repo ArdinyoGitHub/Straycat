@@ -15,11 +15,11 @@ from lutris.gui.widgets import NotificationRegistration
 from lutris.gui.widgets.utils import (
     MEDIA_CACHE_INVALIDATED,
     ScaledTexture,
-    get_default_icon_path,
     get_pixbuf_by_path,
     get_runtime_icon_path,
 )
 from lutris.services.service_media import resolve_media_path
+from lutris.straycat import placeholder
 from lutris.util.log import logger
 from lutris.util.path_cache import MISSING_GAMES
 
@@ -51,6 +51,7 @@ class GameCoverWidget(Gtk.Widget):
         self.set_vexpand(False)
 
         self._game_id: str | None = None
+        self._name = ""
         self._service = None
         self._media_paths: list = []
         self._show_platform_badges = True
@@ -87,12 +88,14 @@ class GameCoverWidget(Gtk.Widget):
         is_installed: bool,
         show_platform_badges: bool,
         show_missing_badge: bool,
+        name: str = "",
     ) -> None:
         """Each badge type is gated independently: the list view always
         suppresses platform badges (rendered as a separate column), while
         both views respect the user's "show badges" setting for the
         missing-game indicator."""
         self._game_id = game_id
+        self._name = name
         self._service = service
         self._media_paths = media_paths or []
         self._platform = platform
@@ -148,7 +151,7 @@ class GameCoverWidget(Gtk.Widget):
         entry = self._get_texture(path, size=(media_width, media_height), corner_size_physical=corner_physical)
         if not entry:
             entry = self._get_texture(
-                get_default_icon_path((media_width, media_height)),
+                placeholder.path(self._name, (media_width, media_height)),
                 size=(media_width, media_height),
                 preserve_aspect_ratio=False,
                 corner_size_physical=corner_physical,
