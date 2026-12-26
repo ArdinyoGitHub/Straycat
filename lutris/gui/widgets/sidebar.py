@@ -15,6 +15,7 @@ from lutris.database.saved_searches import SAVED_SEARCHES_UPDATED
 from lutris.game import GAME_START, GAME_STOPPED, GAME_UPDATED, Game
 from lutris.gui.config.edit_category_games import EditCategoryGamesDialog
 from lutris.gui.config.edit_saved_search import EditSavedSearchDialog
+from lutris.gui.config.preferences_dialog import PreferencesDialog
 from lutris.gui.config.runner import RunnerConfigDialog
 from lutris.gui.config.runner_box import RunnerBox
 from lutris.gui.config.services_box import ServicesBox
@@ -260,6 +261,26 @@ class RunnerSidebarRow(SidebarRow):
         self.application.show_window(RunnerInstallDialog, title=dlg_title, runner=runner, parent=self.get_root())
 
 
+class AddSidebarRow(SidebarRow):
+    """Last row of a section; opens the preferences page where its entries are switched on."""
+
+    def __init__(self, section: str, page: str, sort_key: int, application) -> None:
+        super().__init__(
+            "straycat-add",
+            section,
+            _("Add"),
+            LutrisSidebar.get_sidebar_icon("list-add-symbolic"),
+            application=application,
+        )
+        self.set_selectable(False)
+        self.page = page
+        self._sort_key = sort_key
+
+    @property
+    def sort_key(self):
+        return self._sort_key
+
+
 class CategorySidebarRow(SidebarRow):
     def __init__(self, category, application):
         super().__init__(
@@ -460,6 +481,7 @@ class LutrisSidebar(Gtk.ListBox):
         self.service_rows = {}
         self.runner_rows = {}
         self.platform_rows = {}
+        self.add_rows = []
 
         self.category_rows = {}
         self.saved_search_rows = {}
@@ -512,6 +534,7 @@ class LutrisSidebar(Gtk.ListBox):
         LOCAL_LIBRARY_SYNCING.register(self.on_local_library_syncing)
         LOCAL_LIBRARY_SYNCED.register(self.on_local_library_synced)
         self.set_filter_func(self._filter_func)
+        self.connect("row-activated", self._on_row_activated)
         self.set_visible(True)
 
     @staticmethod
@@ -620,6 +643,12 @@ class LutrisSidebar(Gtk.ListBox):
         self.missing_row.set_visible(False)
         self.running_row.set_visible(False)
 
+        # Sorted after the section's own rows: runners all sort as 0, services by index
+        self.add_rows = [
+            AddSidebarRow("service", "services-stack", len(SERVICES), self.application),
+            AddSidebarRow("runner", "runners-stack", 1, self.application),
+        ]
+
         # Create the dynamic rows that are initially needed
         self.update_rows()
 
@@ -650,6 +679,11 @@ class LutrisSidebar(Gtk.ListBox):
                 self.select_row(row)
                 return
 
+    def _on_row_activated(self, _listbox, row):
+        if isinstance(row, AddSidebarRow):
+            dialog = self.application.show_window(PreferencesDialog, parent=self.get_root())
+            dialog.show_page(row.page)
+
     def _filter_func(self, row):
         # Header rows: show if their section has content
         if row.type == "header":
@@ -660,10 +694,6 @@ class LutrisSidebar(Gtk.ListBox):
                 return bool(self.used_categories)
             if section_id == "saved_search":
                 return bool(self.saved_searches)
-            if section_id == "service":
-                return bool(self.active_services)
-            if section_id == "runner":
-                return bool(self.installed_runners)
             if section_id == "platform":
                 return bool(self.active_platforms)
             return True
@@ -674,6 +704,9 @@ class LutrisSidebar(Gtk.ListBox):
         # Hide rows if their section is collapsed
         if self.is_section_collapsed(row.type):
             return False
+
+        if isinstance(row, AddSidebarRow):
+            return True
 
         if row.type == "runner":
             if row.id is None:
@@ -741,6 +774,10 @@ class LutrisSidebar(Gtk.ListBox):
         for section_id, header in self.row_headers.items():
             if section_id != "library" and header.get_parent() is None:
                 insert_row(header)
+
+        for add_row in self.add_rows:
+            if add_row.get_parent() is None:
+                insert_row(add_row)
 
         for service_name, service_class in self.active_services.items():
             if service_name not in self.service_rows:

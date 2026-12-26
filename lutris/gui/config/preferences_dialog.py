@@ -31,7 +31,7 @@ class PreferencesDialog(GameDialogCommon):
         self.add_controller(self.shortcut_controller)
 
         hbox = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
-        sidebar = Gtk.ListBox()
+        self.sidebar = sidebar = Gtk.ListBox()
         sidebar.connect("row-selected", self.on_sidebar_activated)
         sidebar.append(self.get_sidebar_button("prefs-stack", _("Interface"), "view-grid-symbolic"))
         sidebar.append(self.get_sidebar_button("runners-stack", _("Runners"), "applications-utilities-symbolic"))
@@ -82,6 +82,15 @@ class PreferencesDialog(GameDialogCommon):
         self.system_box = SystemConfigBox(self.config_level, self.lutris_config)
         self.page_generators["system-stack"] = self.system_box.generate_widgets
         self.stack.add_named(self.build_scrolled_window(self.system_box), "system-stack")
+
+    def show_page(self, stack_id):
+        """Select one of the pages listed in the dialog's sidebar."""
+        index = 0
+        while row := self.sidebar.get_row_at_index(index):
+            if row.get_child().stack_id == stack_id:
+                self.sidebar.select_row(row)
+                return
+            index += 1
 
     def on_sidebar_activated(self, _listbox, row):
         stack_id = row.get_child().stack_id

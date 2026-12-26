@@ -2,6 +2,11 @@
 
 Straycat's own versions. The Lutris version it is based on is separate.
 
+## 0.4.0 - 2026-12-26
+
+- The Sources and Runners sections of the sidebar end with an Add entry, which opens
+  the preferences on that page.
+
 ## 0.3.1 - 2026-12-26
 
 - Console mode reads button positions from the SDL controller database. On pads such
