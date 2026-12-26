@@ -2,6 +2,11 @@
 
 Straycat's own versions. The Lutris version it is based on is separate.
 
+## 0.5.1 - 2026-12-27
+
+- First downloadable build: an x86_64 AppImage.
+- The about dialog and remaining window icons show Straycat instead of Lutris.
+
 ## 0.5.0 - 2026-12-27
 
 - Drop .exe files on the main window to add them as Windows games, with the name and

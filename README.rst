@@ -1,3 +1,8 @@
+.. image:: share/icons/hicolor/scalable/apps/io.github.ArdinyoGitHub.Straycat.svg
+   :width: 128
+   :align: center
+   :alt: Straycat logo
+
 ********
 Straycat
 ********
@@ -11,7 +16,19 @@ Straycat is a fork of `Lutris <https://github.com/lutris/lutris>`_ (GPL-3.0) and
 keeps its runners, installers and store integrations. It is an independent
 project, not affiliated with or endorsed by the Lutris team.
 
-**Status:** early development, run from source. No packages or releases yet.
+**Status:** early development.
+
+Download
+========
+
+Get the AppImage from the `latest release
+<https://github.com/ArdinyoGitHub/Straycat/releases/latest>`_, then::
+
+    chmod +x Straycat-*-x86_64.AppImage
+    ./Straycat-*-x86_64.AppImage
+
+It is for x86_64 and needs glibc 2.39 or newer (roughly 2024 distributions) and
+FUSE. Wine and other runners are not bundled.
 
 How it differs from Lutris
 ==========================

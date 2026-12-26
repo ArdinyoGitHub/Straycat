@@ -80,10 +80,14 @@ python3 -m pip install --no-compile --break-system-packages --target="$TARGET" \
 
 # Stage desktop file + icon for linuxdeploy. It looks for them at the AppDir
 # root, so symlink from the canonical install locations.
-DESKTOP_FILE="$APPDIR/usr/share/applications/net.lutris.Lutris.desktop"
-ICON_FILE="$APPDIR/usr/share/icons/hicolor/scalable/apps/net.lutris.Lutris.svg"
+DESKTOP_FILE="$APPDIR/usr/share/applications/io.github.ArdinyoGitHub.Straycat.desktop"
+ICON_FILE="$APPDIR/usr/share/icons/hicolor/scalable/apps/io.github.ArdinyoGitHub.Straycat.svg"
 [ -f "$DESKTOP_FILE" ] || { echo "missing desktop file at $DESKTOP_FILE"; exit 1; }
 [ -f "$ICON_FILE" ]    || { echo "missing icon at $ICON_FILE"; exit 1; }
+
+# Do not ship the upstream Lutris launcher entries in Straycat's AppImage.
+rm -f "$APPDIR"/usr/share/applications/net.lutris.*.desktop \
+      "$APPDIR"/usr/share/metainfo/net.lutris.*.xml
 
 # Drop in our custom AppRun before linuxdeploy runs, so it doesn't overwrite
 # it with its own generic launcher.
@@ -277,6 +281,6 @@ done < <(
 # Finally, pack the AppDir into a single-file AppImage.
 cd "$OUT"
 ARCH=x86_64 appimagetool --no-appstream "$APPDIR" \
-    "Lutris-${LINUXDEPLOY_OUTPUT_VERSION}-x86_64.AppImage"
+    "Straycat-${LINUXDEPLOY_OUTPUT_VERSION}-x86_64.AppImage"
 
 ls -lh "$OUT"

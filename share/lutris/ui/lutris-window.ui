@@ -9,7 +9,7 @@
   </object>
   <template class="LutrisWindow" parent="GtkApplicationWindow">
     <property name="title" translatable="yes">Lutris</property>
-    <property name="icon-name">net.lutris.Lutris</property>
+    <property name="icon-name">io.github.ArdinyoGitHub.Straycat</property>
     <signal name="hide" handler="on_hide" swapped="no"/>
     <signal name="show" handler="on_show" swapped="no"/>
     <child>

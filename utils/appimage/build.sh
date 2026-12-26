@@ -19,7 +19,7 @@ IMAGE_TAG="lutris-appimage-builder:ubuntu24.04"
 # commit. Explicit env override still wins (e.g. for RC tags).
 if [ -z "${LUTRIS_VERSION:-}" ]; then
     LUTRIS_VERSION="$(awk -F'"' '/^__version__/ { print $2; exit }' \
-        "$REPO_ROOT/lutris/__init__.py")"
+        "$REPO_ROOT/lutris/straycat/__init__.py")"
 fi
 : "${LUTRIS_VERSION:=dev}"
 echo "Building Lutris AppImage version: $LUTRIS_VERSION"
