@@ -42,3 +42,5 @@ CLAUDE.md
 
 # glade recovery files
 *.ui~
+mcp/node_modules/
+mcp/dist/

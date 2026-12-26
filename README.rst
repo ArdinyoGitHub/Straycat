@@ -18,6 +18,12 @@ project, not affiliated with or endorsed by the Lutris team.
 
 **Status:** early development.
 
+AI assistants
+=============
+
+An optional MCP server is in `mcp/ <mcp/README.md>`_. It is based on
+`lutris-mcp <https://github.com/Praeses0/lutris-mcp>`_ by Praeses0 (MIT).
+
 Download
 ========
 
