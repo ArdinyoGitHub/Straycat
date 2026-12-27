@@ -216,7 +216,7 @@
             </child>
             <child>
               <object class="GtkButton">
-                <property name="tooltip-text" translatable="yes">Save the library file, to restore every game after a reinstall</property>
+                <property name="tooltip-text" translatable="yes">Export the library as a .zip file</property>
                 <property name="action-name">win.export-library</property>
                 <child>
                   <object class="GtkBox">

@@ -35,7 +35,15 @@ PROTECTED_HOME_FOLDERS = (
 def get_environment() -> dict[str, str]:
     """Return a safe to use copy of the system's environment.
     Values starting with BASH_FUNC can cause issues when written in a text file."""
-    return {key: value for key, value in os.environ.items() if not key.startswith("BASH_FUNC")}
+    env = {key: value for key, value in os.environ.items() if not key.startswith("BASH_FUNC")}
+    # A development run keeps its data in its own XDG folders; what it starts must not.
+    for name in ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"):
+        original = env.pop("STRAYCAT_HOST_" + name, None)
+        if original:
+            env[name] = original
+        elif original is not None:
+            env.pop(name, None)
+    return env
 
 
 def execute(

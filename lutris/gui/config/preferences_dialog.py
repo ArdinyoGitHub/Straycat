@@ -34,8 +34,7 @@ class PreferencesDialog(GameDialogCommon):
         self.sidebar = sidebar = Gtk.ListBox()
         sidebar.connect("row-selected", self.on_sidebar_activated)
         sidebar.append(self.get_sidebar_button("prefs-stack", _("Interface"), "view-grid-symbolic"))
-        sidebar.append(self.get_sidebar_button("runners-stack", _("Runners"), "applications-utilities-symbolic"))
-        sidebar.append(self.get_sidebar_button("services-stack", _("Sources"), "application-x-addon-symbolic"))
+        sidebar.append(self.get_sidebar_button("sources-stack", _("Sources"), "application-x-addon-symbolic"))
         sidebar.append(self.get_sidebar_button("accounts-stack", _("Accounts"), "system-users-symbolic"))
         sidebar.append(self.get_sidebar_button("updates-stack", _("Updates"), "system-software-install-symbolic"))
         sidebar.append(self.get_sidebar_button("sysinfo-stack", C_("preferences", "System"), "computer-symbolic"))
@@ -55,13 +54,13 @@ class PreferencesDialog(GameDialogCommon):
             self.build_scrolled_window(InterfacePreferencesBox(self.shortcut_controller)), "prefs-stack"
         )
 
+        self.services_box = ServicesBox()
         self.runners_box = RunnersBox()
-        self.page_generators["runners-stack"] = self.runners_box.populate_runners
-        self.stack.add_named(self.build_scrolled_window(self.runners_box), "runners-stack")
-
-        services_box = ServicesBox()
-        self.page_generators["services-stack"] = services_box.populate_services
-        self.stack.add_named(self.build_scrolled_window(services_box), "services-stack")
+        sources_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        sources_box.append(self.services_box)
+        sources_box.append(self.runners_box)
+        self.page_generators["sources-stack"] = self.populate_sources
+        self.stack.add_named(self.build_scrolled_window(sources_box), "sources-stack")
 
         accounts_box = AccountsBox()
         self.page_generators["accounts-stack"] = accounts_box.populate_steam_accounts
@@ -82,6 +81,10 @@ class PreferencesDialog(GameDialogCommon):
         self.system_box = SystemConfigBox(self.config_level, self.lutris_config)
         self.page_generators["system-stack"] = self.system_box.generate_widgets
         self.stack.add_named(self.build_scrolled_window(self.system_box), "system-stack")
+
+    def populate_sources(self):
+        self.services_box.populate_services()
+        self.runners_box.populate_runners()
 
     def show_page(self, stack_id):
         """Select one of the pages listed in the dialog's sidebar."""
@@ -106,7 +109,7 @@ class PreferencesDialog(GameDialogCommon):
 
         if stack_id == "system-stack":
             self.set_search_entry_visibility(True)
-        elif stack_id == "runners-stack":
+        elif stack_id == "sources-stack":
             tooltip_markup = """
             Enter the name or description of a runner to search for, or use search terms:
 
@@ -151,3 +154,4 @@ class PreferencesDialog(GameDialogCommon):
     def _set_filter(self, value):
         super()._set_filter(value)
         self.runners_box.filter = value
+        self.services_box.filter = value

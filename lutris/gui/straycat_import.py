@@ -1,6 +1,8 @@
 """Folder scan with a confirmation screen for adding non-store games."""
 
+import datetime
 import os
+import zipfile
 from gettext import gettext as _
 from gettext import ngettext
 
@@ -56,22 +58,88 @@ def save_library(folder, parent):
     NoticeDialog(message, parent=parent)
 
 
+def _zip_filter():
+    zip_filter = Gtk.FileFilter()
+    zip_filter.set_name(_("Zip archives"))
+    zip_filter.add_pattern("*.zip")
+    filters = Gio.ListStore.new(Gtk.FileFilter)
+    filters.append(zip_filter)
+    return filters
+
+
 def export_library(window):
-    """Saves to the known games folder, asking for one the first time."""
-    folder = settings.read_setting(FOLDER_SETTING) or settings.read_setting(portable.LINK_SETTING)
-    if folder and os.path.isdir(folder):
-        save_library(folder, window)
+    """Saves the library and its pictures as a .zip the user chooses."""
+    if not library.library_games():
+        ErrorDialog(_("The library is empty; there is nothing to save."), parent=window)
         return
 
     def chosen(dialog, result):
         try:
-            path = dialog.select_folder_finish(result).get_path()
+            path = dialog.save_finish(result).get_path()
         except GLib.Error:
             return  # cancelled
-        if path:
-            save_library(path, window)
+        if not path.lower().endswith(".zip"):
+            path += ".zip"
+        folder = settings.read_setting(FOLDER_SETTING)
+        try:
+            count = portable.export_zip(path, folder if folder and os.path.isdir(folder) else None)
+        except (OSError, ValueError, KeyError) as ex:
+            ErrorDialog(_("The library could not be exported: %s") % ex, parent=window)
+            return
+        message = ngettext("Exported %d game.", "Exported %d games.", count) % count
+        message += "\n" + path
+        message += "\n\n" + _("Game files and saves are not included.")
+        NoticeDialog(message, parent=window)
 
-    Gtk.FileDialog(title=_("Choose your games folder")).select_folder(window, None, chosen)
+    name = "straycat-library-%s.zip" % datetime.date.today().isoformat()
+    Gtk.FileDialog(title=_("Export library"), initial_name=name, filters=_zip_filter()).save(window, None, chosen)
+
+
+def _show_restored(result, parent):
+    message = _("Added: %d\nAlready in the library: %d") % (result.added, result.present)
+    if result.missing:
+        message += "\n\n" + _("Executable not found:") + "\n" + "\n".join(result.missing)
+    if result.failed:
+        message += "\n\n" + _("Failed:") + "\n" + "\n".join(result.failed)
+    NoticeDialog(message, parent=parent)
+
+
+def import_library(window):
+    """Adds the games of an exported .zip, asking for the games folder if it has moved."""
+
+    def run(path, folder=None):
+        try:
+            result = portable.import_zip(path, folder)
+        except (OSError, ValueError, KeyError, zipfile.BadZipFile) as ex:
+            ErrorDialog(_("The library could not be restored: %s") % ex, parent=window)
+            return
+        _refresh_library()
+        _show_restored(result, window)
+
+    def chosen_zip(dialog, result):
+        try:
+            path = dialog.open_finish(result).get_path()
+        except GLib.Error:
+            return  # cancelled
+        try:
+            old_folder = portable.read_zip(path)["games_folder"]
+        except (OSError, ValueError, KeyError, zipfile.BadZipFile) as ex:
+            ErrorDialog(_("The library could not be restored: %s") % ex, parent=window)
+            return
+        if os.path.isdir(old_folder):
+            run(path)
+            return
+
+        def chosen_folder(folder_dialog, folder_result):
+            try:
+                folder = folder_dialog.select_folder_finish(folder_result).get_path()
+            except GLib.Error:
+                return  # cancelled
+            run(path, folder)
+
+        Gtk.FileDialog(title=_("Choose your games folder")).select_folder(window, None, chosen_folder)
+
+    Gtk.FileDialog(title=_("Import library"), filters=_zip_filter()).open(window, None, chosen_zip)
 
 
 class CandidateRow(Gtk.ListBoxRow):
@@ -223,6 +291,9 @@ class ScanFolderDialog(ModelessDialog):
         self.save_button = Gtk.Button(label=_("Save library file"))
         self.save_button.connect("clicked", self._on_save)
         saved.append(self.save_button)
+        import_button = Gtk.Button(label=_("Import .zip"))
+        import_button.connect("clicked", lambda _button: import_library(self))
+        saved.append(import_button)
 
         self.scan_button = Gtk.Button(label=_("Scan"), halign=Gtk.Align.END)
         self.scan_button.connect("clicked", self.scan)
@@ -289,12 +360,7 @@ class ScanFolderDialog(ModelessDialog):
         settings.write_setting(FOLDER_SETTING, folder)
         _refresh_library()
 
-        message = _("Added: %d\nAlready in the library: %d") % (result.added, result.present)
-        if result.missing:
-            message += "\n\n" + _("Executable not found:") + "\n" + "\n".join(result.missing)
-        if result.failed:
-            message += "\n\n" + _("Failed:") + "\n" + "\n".join(result.failed)
-        NoticeDialog(message, parent=self)
+        _show_restored(result, self)
 
     def scan(self, *_args):
         folder = os.path.expanduser(self.folder_chooser.get_text().strip())

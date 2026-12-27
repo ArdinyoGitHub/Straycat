@@ -2,4 +2,4 @@
 
 # Straycat's own version. lutris.__version__ stays the upstream one, which the
 # Lutris runtime and installers compare against.
-__version__ = "0.5.1"
+__version__ = "0.6.0"

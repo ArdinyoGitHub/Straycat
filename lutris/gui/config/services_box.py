@@ -15,6 +15,7 @@ class ServicesBox(BaseConfigBox):
 
     def __init__(self):
         super().__init__()
+        self._filter = ""
         self.append(self.get_section_label(_("Enable integrations with game sources")))
         self.append(
             self.get_description_label(
@@ -25,6 +26,23 @@ class ServicesBox(BaseConfigBox):
         self.listbox = Gtk.ListBox()
         self.frame.set_child(self.listbox)
         self.append(self.frame)
+
+    @property
+    def filter(self):
+        return self._filter
+
+    @filter.setter
+    def filter(self, value):
+        self._filter = value
+        text = value.casefold().strip()
+        any_matches = False
+        for index, service_key in enumerate(SERVICES):
+            row = self.listbox.get_row_at_index(index)
+            if row:
+                match = text in str(SERVICES[service_key].name).casefold()
+                row.set_visible(match)
+                any_matches = any_matches or match
+        self.set_visible(any_matches or not text)
 
     def populate_services(self):
         for service_key in SERVICES:

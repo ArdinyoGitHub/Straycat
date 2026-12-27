@@ -119,6 +119,10 @@ class BaseService:
             return bool(db_launcher and db_launcher.get("installed"))
         return False
 
+    def get_run_button(self) -> tuple[str, str]:
+        """Icon and tooltip of the sidebar button that calls run()."""
+        return "media-playback-start-symbolic", _("Run")
+
     def get_launcher(self):
         if not self.client_installer:
             return None

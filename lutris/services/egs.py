@@ -473,16 +473,9 @@ class EpicGamesStoreService(OnlineService):
             logger.error("EGS install has no directory; cannot scan for games.")
             return
 
-        # Find the Wine prefix root: look for "drive_c" in the path
+        # The installer records the prefix itself; other setups may point inside drive_c
         assert isinstance(egs_directory, str)
-        drive_c_index = egs_directory.find("drive_c")
-        if drive_c_index == -1:
-            logger.error(
-                "Could not determine Wine prefix from EGS directory '%s' (expected 'drive_c' in path).",
-                egs_directory,
-            )
-            return
-        egs_prefix = egs_directory[:drive_c_index].rstrip("/\\")
+        egs_prefix = egs_directory.split("drive_c")[0].rstrip("/\\")
         logger.info("EGS detected in %s", egs_prefix)
         if not system.path_exists(os.path.join(egs_prefix, "drive_c")):
             logger.error("Invalid install of EGS at %s", egs_prefix)

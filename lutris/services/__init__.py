@@ -17,6 +17,7 @@ from lutris.services.humblebundle import HumbleBundleService
 from lutris.services.itchio import ItchIoService
 from lutris.services.lutris import LutrisService
 from lutris.services.mame import MAMEService
+from lutris.services.minecraft import MinecraftService
 from lutris.services.scummvm import SCUMMVM_CONFIG_FILE, ScummvmService
 from lutris.services.steam import SteamService
 from lutris.services.steamfamily import SteamFamilyService
@@ -48,6 +49,7 @@ def get_services() -> dict[str, "type[BaseService]"]:
         "amazon": AmazonService,
         "flathub": FlathubService,
         "dlsite": DlsiteService,
+        "minecraft": MinecraftService,
     }
     _services["battlenet"] = BattleNetService
     if not LINUX_SYSTEM.is_flatpak():

@@ -2,8 +2,16 @@
 
 Straycat's own versions. The Lutris version it is based on is separate.
 
-## Unreleased
+## 0.6.0 - 2026-12-27
 
+- A Minecraft source (enable it in Preferences > Sources) lists the CurseForge,
+  Prism Launcher and MultiMC instances found in "instances" folders on the computer
+  and plays them through Prism Launcher, which it can download if it is missing.
+  Instance folders are linked, not copied.
+- Runners are listed under Sources, both in the sidebar and in the preferences.
+- "Export library" saves a .zip file where you choose; import it again from
+  "Scan a folder for games".
+- Games installed through the Epic Games Store client are detected again.
 - An optional MCP server in `mcp/`, based on lutris-mcp (MIT), lets AI assistants
   browse and manage the library.
 

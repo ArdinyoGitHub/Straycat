@@ -44,7 +44,7 @@ class RunnersBox(BaseConfigBox):
 
         self._update_row_visibility()
         # pretty sure there will always be many runners, so assume plural
-        self.search_entry_placeholder_text = _("Search %s runners") % runner_count
+        self.search_entry_placeholder_text = _("Search sources and %s runners") % runner_count
 
     @staticmethod
     def on_folder_clicked(_widget):

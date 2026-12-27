@@ -154,9 +154,20 @@ class ServiceSidebarRow(SidebarRow):
         """Return the definition of buttons to be added to the row"""
         displayed_buttons = []
         if self.service.is_launchable():
-            displayed_buttons.append(("media-playback-start-symbolic", _("Run"), self.on_service_run, "run"))
+            icon, label = self.service.get_run_button()
+            displayed_buttons.append((icon, label, self.on_service_run, "run"))
         displayed_buttons.append(("view-refresh-symbolic", _("Reload"), self.on_refresh_clicked, "refresh"))
-        return displayed_buttons
+        return displayed_buttons + self.get_runner_actions()
+
+    def get_runner_actions(self):
+        """The settings button of the runner that shares this row, if there is one."""
+        if self.service.id not in (runner.name for runner in runners.get_installed()):
+            return []
+        return [("emblem-system-symbolic", _("Configure"), self.on_configure_runner, "configure")]
+
+    def on_configure_runner(self, *_args):
+        runner = runners.import_runner(self.service.id)()
+        self.get_root().application.show_window(RunnerConfigDialog, runner=runner, parent=self.get_root())
 
     def on_service_run(self, button):
         """Run a launcher associated with a service"""
@@ -207,7 +218,7 @@ class OnlineServiceSidebarRow(ServiceSidebarRow):
             displayed_buttons += [buttons["refresh"], buttons["disconnect"]]
         else:
             displayed_buttons += [buttons["connect"]]
-        return displayed_buttons
+        return displayed_buttons + self.get_runner_actions()
 
     def on_connect_clicked(self, button):
         button.set_sensitive(False)
@@ -505,11 +516,8 @@ class LutrisSidebar(Gtk.ListBox):
             "service": SidebarHeader(
                 _("Sources"), header_index=3, section_id="service", on_toggle=self._on_section_toggle
             ),
-            "runner": SidebarHeader(
-                _("Runners"), header_index=4, section_id="runner", on_toggle=self._on_section_toggle
-            ),
             "platform": SidebarHeader(
-                _("Platforms"), header_index=5, section_id="platform", on_toggle=self._on_section_toggle
+                _("Platforms"), header_index=4, section_id="platform", on_toggle=self._on_section_toggle
             ),
         }
 
@@ -565,6 +573,8 @@ class LutrisSidebar(Gtk.ListBox):
 
     def is_section_collapsed(self, section_type: str) -> bool:
         """Check if a section is collapsed."""
+        if section_type == "runner":  # runners are listed under Sources
+            section_type = "service"
         return section_type in self.collapsed_sections
 
     def initialize_rows(self):
@@ -643,11 +653,7 @@ class LutrisSidebar(Gtk.ListBox):
         self.missing_row.set_visible(False)
         self.running_row.set_visible(False)
 
-        # Sorted after the section's own rows: runners all sort as 0, services by index
-        self.add_rows = [
-            AddSidebarRow("service", "services-stack", len(SERVICES), self.application),
-            AddSidebarRow("runner", "runners-stack", 1, self.application),
-        ]
+        self.add_rows = [AddSidebarRow("service", "sources-stack", 0, self.application)]
 
         # Create the dynamic rows that are initially needed
         self.update_rows()
@@ -711,7 +717,8 @@ class LutrisSidebar(Gtk.ListBox):
         if row.type == "runner":
             if row.id is None:
                 return True  # 'All'
-            return row.id in self.installed_runners
+            # A runner with a source of the same name (Steam) shares that source's row
+            return row.id in self.installed_runners and row.id not in self.active_services
 
         if row.type == "user_category":
             allowed_ids = self.used_categories
@@ -730,22 +737,25 @@ class LutrisSidebar(Gtk.ListBox):
         rows, so this will have to do. This keeps the total row count down reasonably well."""
 
         # Type alias for sort key: (header_index, is_header, sort_key, id)
-        SortKey = tuple[int, bool, int | str, str]
+        SortKey = tuple[int, bool, int, int | str, str]
 
         def get_sort_key(row: Gtk.ListBoxRow) -> SortKey:
             """Returns a key used to sort the rows. This keeps rows for a header
             together, and rows in a hopefully reasonable order as we insert them.
-            Returns (header_index, is_header, sort_key, id) where is_header ensures
-            headers sort before content rows."""
+            Returns (header_index, is_header, group, sort_key, id) where is_header
+            ensures headers sort before content rows. Under Sources, the group puts
+            services first, then runners, then the Add row."""
             if isinstance(row, SidebarHeader):
                 # Headers sort at the start of their section (is_header=False sorts before True)
-                return row.header_index, False, 0, ""
+                return row.header_index, False, 0, 0, ""
             if isinstance(row, SidebarRow):
-                header_row = self.row_headers.get(row.type) if row.type else None
+                section = "service" if row.type == "runner" else row.type
+                header_row = self.row_headers.get(section) if section else None
                 header_index = header_row.header_index if header_row else 0
-                return header_index, True, row.sort_key, row.id
+                group = 2 if isinstance(row, AddSidebarRow) else int(row.type == "runner")
+                return header_index, True, group, row.sort_key, row.id
             # Fallback for any other row types
-            return 0, True, 0, ""
+            return 0, True, 0, 0, ""
 
         def insert_row(row: Gtk.ListBoxRow) -> None:
             """Find the best place to insert the row, to maintain order, and inserts it there."""
