@@ -18,7 +18,7 @@ project, not affiliated with or endorsed by the Lutris team.
 
 **Status:** early development.
 
-AI assistants
+MCP
 =============
 
 An optional MCP server is in `mcp/ <mcp/README.md>`_. It is based on
