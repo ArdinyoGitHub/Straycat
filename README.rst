@@ -7,9 +7,8 @@
 Straycat
 ********
 
-Straycat is a Linux game launcher built for libraries that live outside the
-stores: folders of Windows games on a separate drive that should survive a
-system reinstall. Add them in bulk, restore them all in one go, and play them
+Straycat is a Linux game launcher that forked from lutris. Focuses on library backups, widescreen navigation and aesthetic. 
+Add them in bulk, restore them all in one go, and play them
 from the desktop or from a fullscreen controller view.
 
 Straycat is a fork of `Lutris <https://github.com/lutris/lutris>`_ (GPL-3.0) and
@@ -53,7 +52,7 @@ Prefix choice     When adding a Windows game, pick its own prefix (default),
 Import            Bring over games from an installed Lutris or Heroic.
 Console mode      A fullscreen library view for gamepads, from the header
                   button or ``--console``.
-Steam sync        Also adds installed games missing from your account's
+Steam Family      Also adds installed games missing from your account's
                   library (such as Steam Family games) and works from disk
                   when Steam's servers cannot be reached.
 Look              Near-black theme by default (a light theme can still be
