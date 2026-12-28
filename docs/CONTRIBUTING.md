@@ -65,13 +65,12 @@ you keep a copy of the stable version installed with your package manager to
 ensure that all dependencies are available.
 If you are working on newly written code that might introduce
 new dependencies, check in the package configuration files for new packages to
-install. Debian based distros will have their dependencies listed
-in `debian/control` and RPM based ones in `packaging/lutris.spec`.
+install. They are listed in ``pyproject.toml`` and ``INSTALL.rst``.
 
 The PyGOject introspection libraries are not regular python packages, for that
 reason, using a virtualenv for development is heavily discouraged. Make
 sure to always use PyGOject from your distribution's package manager. Also
-install the necessary GObject bindings as described in the INSTALL file.
+install the necessary GObject bindings as described in ``INSTALL.rst``.
 
 Set up your development environment
 -----------------------------------
@@ -82,34 +81,6 @@ This will install all necessary python to allow testing and validating your code
 This project includes .editorconfig so you're good to go if you're using any
 editor/IDE that supports this. Otherwise make sure to configure your max line
 length to 120, indent style to space and always end files with an empty new line.
-
-### NixOS
-
-On NixOS (or anywhere with Nix), the `shell.nix` at the root of the repository
-provides every dependency, GObject typelib and external tool Lutris needs:
-
-    nix-shell
-    make dev
-    ./bin/lutris -d
-
-Entering the shell creates a `.venv` with `--system-site-packages` and activates
-it. PyGObject still comes from Nix; the venv only holds the tools `make dev`
-pins (ruff, mypy, pygobject-stubs), since NixOS doesn't allow `pip install`
-outside a virtualenv.
-
-The shell is enough to work on the client and run the test suite, but the
-runners Lutris downloads (Wine, Proton, ...) are generic Linux binaries that
-won't run on NixOS as-is. To launch games from your checkout, install
-`steam-run` (it's unfree; `programs.steam.enable = true;` also provides it)
-and start Lutris from the repository root with the helper the shell provides:
-
-    lutris-steam-run -d
-
-Plain `steam-run ./bin/lutris` doesn't work: inside it, `python3` resolves to
-steam-run's own interpreter (no PyGObject), and `GIO_EXTRA_MODULES` is dropped,
-which disables TLS in Lutris and its web views.
-
-When adding a dependency, add it to `shell.nix` as well.
 
 Formatting your code
 --------------------
@@ -175,7 +146,6 @@ Project structure
     [root]-+ Config files and READMEs (pyproject.toml, meson.build, Makefile)
         |
         +-[bin] Main lutris executable script
-        +-[debian] Debian / Ubuntu packaging configuration
         +-[docs] User documentation
         +-[lutris]-+ Source folder
         |          |
@@ -186,7 +156,6 @@ Project structure
         |          +-[services] External services (Steam, GOG, ...)
         |          +-[util] Generic utilities
         |
-        +-[packaging] RPM spec and release/packaging Makefile
         +-[po] Translation files
         +-[share] Lutris resources like icons, ui files, scripts
         +-[tests] Unit tests
@@ -199,5 +168,4 @@ Build tooling
   metadata and for ruff/mypy/pyright configuration.
 * ``meson.build`` (plus ``po/meson.build``) drives the install layout used by
   distro packages.
-* The root ``Makefile`` holds developer tasks only. Release, packaging and
-  upload targets live in ``packaging/Makefile``.
+* The root ``Makefile`` holds developer tasks.

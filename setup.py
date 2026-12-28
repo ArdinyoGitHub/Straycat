@@ -7,8 +7,7 @@ data files are still walked here, because setuptools cannot declare a whole
 directory tree as ``data_files`` from ``pyproject.toml``.
 
 This file is intentionally minimal but is still required: the AppImage build
-(``utils/appimage/build-in-container.sh``) and the RPM spec (``packaging/
-lutris.spec``) both install through ``setup.py``.
+(``utils/appimage/build-in-container.sh``) installs through ``setup.py``.
 """
 
 import os

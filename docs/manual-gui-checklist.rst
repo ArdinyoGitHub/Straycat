@@ -18,7 +18,7 @@ Prerequisites
 -------------
 
 - A desktop session (X11 or Wayland). The GUI items cannot be done headless.
-- The checkout with its dependencies installed; see ``CONTRIBUTING.md``. Activate
+- The checkout with its dependencies installed; see ``docs/CONTRIBUTING.md``. Activate
   the virtualenv first, the commands below use the same interpreter as the script.
 - A normal user account; Lutris refuses to start as root.
 - Part A does not care whether your own Lutris is running: the script and the

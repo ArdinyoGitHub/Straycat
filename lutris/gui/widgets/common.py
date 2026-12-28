@@ -123,7 +123,7 @@ class FileChooserEntry(Gtk.Box):  # type:ignore[misc]
 
         self.entry = Gtk.Entry()
         # Gtk.EntryCompletion is deprecated in GTK 4 (the replacement
-        # Gtk.SuggestionEntry hasn't landed yet — see GTK4-MIGRATION.md);
+        # Gtk.SuggestionEntry hasn't landed yet — see docs/GTK4-MIGRATION.md);
         # use it as-is until then. The model is updated as the user types
         # in on_entry_changed -> update_completion().
         self._completion = Gtk.EntryCompletion()

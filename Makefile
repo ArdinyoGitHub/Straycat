@@ -1,10 +1,5 @@
 # Developer tasks for the Lutris source tree.
 #
-# Release, packaging and upload automation lives in packaging/Makefile and is
-# run from the repository root (so debuild/git-buildpackage find ./debian) as:
-#
-#     make -f packaging/Makefile <target>
-#
 # Run `make help` to list the common developer targets.
 
 PYTHON:=$(shell which python3)
@@ -14,7 +9,7 @@ PIP:=$(PYTHON) -m pip
 
 # None of these targets builds a file of its own name; without this, a stray
 # file called 'test' or 'check' would make that target silently do nothing.
-.PHONY: help test cover smoke req-python install-hooks dev-ruff dev style format check \
+.PHONY: help test cover smoke req-python dev-ruff dev style format check \
 	ruff_lint syntax-compat annotation-compat po-check mypy mypy-reset-baseline appimage \
 	sc styles checks
 
@@ -30,9 +25,6 @@ help:
 	@echo "  make format         Auto-format code and sort imports"
 	@echo "  make mypy           Run mypy against the baseline"
 	@echo "  make appimage       Build the AppImage"
-	@echo "  make install-hooks  Install the git pre-commit hook"
-	@echo
-	@echo "Release/packaging tasks: make -f packaging/Makefile help"
 
 # ======
 # Tests
@@ -61,15 +53,12 @@ req-python:
 	pip3 install PyYAML lxml requests Pillow setproctitle distro dbus-python evdev \
 	 PyGObject pypresence moddb
 
-install-hooks:
-	ln -sf -t .git/hooks/ ../../.hooks/pre-commit
-
 dev-ruff:
 	pip3 install ruff==0.12.1
 
 # pygobject-stubs needs --force-reinstall: if the stubs are already installed, pip skips the
 # install and the GTK 4 config never applies, leaving the default GTK 3 stubs in place.
-dev: install-hooks dev-ruff
+dev: dev-ruff
 	pip3 install mypy==1.16.1 mypy-baseline nose2 types-requests types-PyYAML
 	pip3 install --force-reinstall --no-deps 'pygobject-stubs>=2.18.0' --no-cache-dir --config-settings=config=Gtk4,Gdk4,Soup2
 
@@ -109,7 +98,7 @@ mypy-reset-baseline:  # Add new typing errors to mypy. Use sparingly.
 	mypy . --python-version 3.10 --install-types --non-interactive 2>&1 | mypy-baseline sync
 
 # ==============================
-# Packaging (developer-facing)
+# AppImage
 # ==============================
 
 appimage:

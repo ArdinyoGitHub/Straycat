@@ -76,8 +76,8 @@ Running from source
 ===================
 
 Straycat needs the same dependencies as Lutris' GTK 4 development branch (see
-``INSTALL.rst``). The easiest way to get them is to install your
-distribution's Lutris package and check ``GTK4-KNOWN-ISSUES.md``. Then::
+``docs/INSTALL.rst``). The easiest way to get them is to install your
+distribution's Lutris package and check ``docs/GTK4-KNOWN-ISSUES.md``. Then::
 
     git clone https://github.com/ArdinyoGitHub/Straycat.git
     cd Straycat

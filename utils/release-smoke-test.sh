@@ -828,7 +828,7 @@ fi
 
 cat <<'EOF'
 
-For the release process (docs/release-guidelines.rst):
+For the release process:
 
   required       this script passing
   recommended    part A of docs/manual-gui-checklist.rst
