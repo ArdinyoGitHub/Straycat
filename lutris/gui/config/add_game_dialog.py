@@ -56,8 +56,13 @@ class AddGameDialog(GameDialogCommon):
         self.prefix_box.set_visible(self.info_box.runner_dropdown.get_active_id() == "wine")
 
     def on_save(self, button):
+        is_shortcut = (self.lutris_config.game_config.get("exe") or "").strip().lower().endswith(".desktop")
+        if not self.follow_desktop_entry():
+            return None
         if (
             self.prefix_chooser
+            # a shortcut's own prefix is where the game is installed
+            and not (is_shortcut and self.lutris_config.game_config.get("prefix"))
             and self.runner_name == "wine"
             and self.is_valid()  # otherwise the base class reports the problem
         ):

@@ -32,6 +32,7 @@ from lutris.services.lutris import download_lutris_media
 from lutris.util.jobs import AsyncCall
 from lutris.util.log import logger
 from lutris.util.strings import parse_playtime, slugify
+from lutris.straycat import desktop_entry
 
 if TYPE_CHECKING:
     from lutris.gui.config.boxes import ConfigBox
@@ -445,8 +446,22 @@ class GameDialogCommon(SavableModelessDialog, DialogInstallUIDelegate):
             return False
         return True
 
+    def follow_desktop_entry(self) -> bool:
+        """Replaces a .desktop executable with what it starts; False if that fails."""
+        try:
+            changes = desktop_entry.follow(self.lutris_config.game_config, self.runner_name)
+        except ValueError as ex:
+            ErrorDialog(str(ex), parent=self)
+            return False
+        if changes:
+            self.lutris_config.raw_game_config.update(changes)
+            self.lutris_config.update_cascaded_config()
+        return True
+
     def on_save(self, _button: Gtk.Button) -> bool | None:
         """Save game info and destroy widget."""
+        if not self.follow_desktop_entry():
+            return None
         if not self.is_valid():
             logger.warning(_("Current configuration is not valid, ignoring save request"))
             return None

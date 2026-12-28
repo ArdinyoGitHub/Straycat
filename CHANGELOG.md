@@ -2,6 +2,12 @@
 
 Straycat's own versions. The Lutris version it is based on is separate.
 
+## 0.6.1 - 2026-12-28
+
+- If a Windows or Linux game's executable is a .desktop shortcut, saving the game
+  replaces it with the program the shortcut starts, along with its arguments,
+  working directory and Wine prefix.
+
 ## 0.6.0 - 2026-12-27
 
 - A Minecraft source (enable it in Preferences > Sources) lists the CurseForge,
