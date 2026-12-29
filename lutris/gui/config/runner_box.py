@@ -6,6 +6,7 @@ from lutris import runners
 from lutris.gui.config.runner import RunnerConfigDialog
 from lutris.gui.dialogs import QuestionDialog
 from lutris.gui.dialogs.runner_install import RunnerInstallDialog
+from lutris.gui.straycat_versions import WineVersionsWindow
 from lutris.gui.widgets.utils import get_runtime_icon_image
 from lutris.util.log import logger
 
@@ -122,6 +123,9 @@ class RunnerBox(Gtk.Box):
     def on_versions_clicked(self, widget):
         window = self.get_root()
         application = window.get_application()
+        if self.runner.name == "wine":
+            application.show_window(WineVersionsWindow, parent=window)
+            return
         title = _("Manage %s versions") % self.runner.name
         application.show_window(RunnerInstallDialog, title=title, runner=self.runner, parent=window)
 

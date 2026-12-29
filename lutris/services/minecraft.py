@@ -15,7 +15,7 @@ from lutris.gui.dialogs import ErrorDialog, NoticeDialog, QuestionDialog
 from lutris.gui.widgets.progress_box import ProgressInfo
 from lutris.services.base import SERVICE_GAMES_LOADED, SERVICE_LOGIN, BaseService, LutrisBanner, LutrisCoverart, LutrisIcon
 from lutris.services.service_game import ServiceGame
-from lutris.straycat import minecraft
+from lutris.straycat import downloads, minecraft
 from lutris.util import http, system
 from lutris.util.log import logger
 from lutris.util.strings import slugify
@@ -107,13 +107,16 @@ class MinecraftService(BaseService):
         """Downloads Prism Launcher, showing the progress in the main window."""
         state = {"done": 0, "total": 0, "cancelled": False}
 
+        def cancel():
+            state["cancelled"] = True
+
+        task = downloads.Task("Prism Launcher", cancel=cancel)
+
         def progress(done, total):
             if state["cancelled"]:
                 raise InterruptedError("cancelled")
             state.update(done=done, total=total)
-
-        def cancel():
-            state["cancelled"] = True
+            task.update(downloads.describe_bytes(done, total), done / total if total else None)
 
         def progress_info():
             if not state["total"]:
@@ -122,6 +125,7 @@ class MinecraftService(BaseService):
             return ProgressInfo(state["done"] / state["total"], label, cancel)
 
         def installed(_path):
+            task.finish(_("Installed"))
             SERVICE_LOGIN.fire(self)  # redraws the sidebar button
             if then:
                 then()
@@ -131,16 +135,19 @@ class MinecraftService(BaseService):
                 )
 
         def failed(error):
+            task.finish(_("Cancelled") if isinstance(error, InterruptedError) else _("Failed: %s") % error)
             if not isinstance(error, InterruptedError):
                 ErrorDialog(_("Prism Launcher could not be installed: %s") % error, parent=parent)
 
-        Gio.Application.get_default().window.download_queue.start(
+        started = Gio.Application.get_default().window.download_queue.start(
             operation=lambda: minecraft.install_prism(progress),
             progress_function=progress_info,
             completion_function=installed,
             error_function=failed,
             operation_name="install_prism",  # a second click does not start another download
         )
+        if started:
+            downloads.add(task)
 
     def install(self, db_game, update=False):
         """Adds the instance to the library. Nothing is downloaded or copied."""

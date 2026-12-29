@@ -11,6 +11,7 @@ from urllib.parse import urlparse
 import requests
 
 from lutris import __version__
+from lutris.straycat import downloads
 from lutris.util import jobs
 from lutris.util.log import logger
 from lutris.util.suspend_inhibitor import SuspendInhibitor
@@ -191,6 +192,8 @@ class BaseDownloader(abc.ABC):
         self.speed_check_time = 0
         self.time_left_check_time = 0
         self.progress_event = threading.Event()
+        # False when the owner lists a task of its own in Straycat's download manager
+        self.listed = True
 
     def __repr__(self):
         return "downloader for %s" % self.url
@@ -217,6 +220,8 @@ class BaseDownloader(abc.ABC):
         self.state = self.DOWNLOADING
         self.speed_meter.reset()
         self._prepare_destination()
+        if self.listed:
+            downloads.track(self)
         self.thread = jobs.AsyncCall(self._run_transfer, None)
         self.stop_request = self.thread.stop_request
 

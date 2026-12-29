@@ -200,11 +200,17 @@
           <object class="GtkBox" id="left_header_box">
             <property name="spacing">6</property>
             <child>
-              <object class="GtkImage">
-                <property name="icon-name">io.github.ArdinyoGitHub.Straycat</property>
-                <property name="pixel-size">32</property>
-                <property name="margin-start">4</property>
-                <property name="tooltip-text">Straycat</property>
+              <object class="GtkMenuButton" id="mainoptions_menubutton">
+                <property name="popover">view_menu_widget</property>
+                <property name="primary">True</property>
+                <property name="has-frame">False</property>
+                <property name="tooltip-text" translatable="yes">Straycat menu</property>
+                <child>
+                  <object class="GtkImage">
+                    <property name="icon-name">io.github.ArdinyoGitHub.Straycat</property>
+                    <property name="pixel-size">32</property>
+                  </object>
+                </child>
               </object>
             </child>
             <child>
@@ -273,9 +279,15 @@
               </object>
             </child>
             <child>
-              <object class="GtkMenuButton" id="mainoptions_menubutton">
-                <property name="popover">view_menu_widget</property>
-                <property name="icon-name">open-menu-symbolic</property>
+              <object class="GtkMenuButton" id="filter_menubutton">
+                <property name="tooltip-text" translatable="yes">Filter games</property>
+                <property name="icon-name">straycat-filter-symbolic</property>
+              </object>
+            </child>
+            <child>
+              <object class="GtkMenuButton" id="downloads_menubutton">
+                <property name="tooltip-text" translatable="yes">Downloads</property>
+                <property name="icon-name">folder-download-symbolic</property>
               </object>
             </child>
           </object>
@@ -398,6 +410,10 @@
       <item>
         <attribute name="label" translatable="yes">Preferences</attribute>
         <attribute name="action">win.preferences</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">Wine versions</attribute>
+        <attribute name="action">win.wine-versions</attribute>
       </item>
     </section>
     <section>

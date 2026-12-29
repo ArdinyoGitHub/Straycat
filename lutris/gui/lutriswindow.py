@@ -47,7 +47,9 @@ from lutris.gui.views.grid import GameGridView
 from lutris.gui.views.list import GameListView
 from lutris.gui.views.store import GameStore
 from lutris.gui.straycat_console import ConsoleWindow
+from lutris.gui.straycat_header import DownloadsPopover, FilterPopover
 from lutris.gui.straycat_import import export_library
+from lutris.gui.straycat_versions import WineVersionsWindow
 from lutris.gui.widgets.game_bar import GameBar
 from lutris.gui.widgets.progress_box import ProgressBox, ProgressInfo
 from lutris.gui.widgets.sidebar import LutrisSidebar, SidebarRow
@@ -58,6 +60,7 @@ from lutris.search import GameSearch
 from lutris.search_predicate import NotPredicate
 from lutris.services.base import SERVICE_GAMES_LOADED, SERVICE_LOGIN, SERVICE_LOGOUT
 from lutris.services.lutris import LutrisService, sync_media
+from lutris.straycat import downloads, view_filter
 from lutris.style_manager import THEME_CHANGED
 from lutris.util import datapath
 from lutris.util.busy import BUSY_STARTED, BUSY_STOPPED
@@ -91,6 +94,8 @@ class LutrisWindow(Gtk.ApplicationWindow, DialogLaunchUIDelegate, DialogInstallU
     viewtype_button: Gtk.Button = Gtk.Template.Child()
     viewoptions_menubutton: Gtk.MenuButton = Gtk.Template.Child()
     mainoptions_menubutton: Gtk.MenuButton = Gtk.Template.Child()
+    filter_menubutton: Gtk.MenuButton = Gtk.Template.Child()
+    downloads_menubutton: Gtk.MenuButton = Gtk.Template.Child()
     zoom_adjustment: Gtk.Adjustment = Gtk.Template.Child()
     blank_overlay: Gtk.Box = Gtk.Template.Child()
     viewtype_icon: Gtk.Image = Gtk.Template.Child()
@@ -166,9 +171,14 @@ class LutrisWindow(Gtk.ApplicationWindow, DialogLaunchUIDelegate, DialogInstallU
             self.search_filters_button,
             self.viewtype_button,
             self.viewoptions_menubutton,
-            self.mainoptions_menubutton,
+            self.filter_menubutton,
+            self.downloads_menubutton,
         ):
             keep_square(header_button)
+        self.filter_menubutton.set_popover(FilterPopover(self.filter_menubutton, self.on_view_filter_changed))
+        self.downloads_menubutton.set_popover(DownloadsPopover(self.downloads_menubutton))
+        # Per-game entries for the download manager while umu fetches what a launch needs
+        self._launch_tasks: dict[str, downloads.Task] = {}
         self.filter_box_search_name = ""
         self._filter_popover = None
 
@@ -257,6 +267,10 @@ class LutrisWindow(Gtk.ApplicationWindow, DialogLaunchUIDelegate, DialogInstallU
             "export-library": Action(lambda *_args: export_library(self)),
             "console-mode": Action(lambda *_args: self.open_console_mode()),
             "preferences": Action(self.on_preferences_activate),
+            "wine-versions": Action(lambda *_args: self.application.show_window(WineVersionsWindow, parent=self)),
+            "show-installed-only-off": Action(
+                lambda *_args: self.actions["show-installed-only"].change_state(GLib.Variant("b", False))
+            ),
             "about": Action(self.on_about_clicked),
             "show-installed-only": Action(  # delete?
                 self.on_show_installed_state_change,
@@ -655,6 +669,8 @@ class LutrisWindow(Gtk.ApplicationWindow, DialogLaunchUIDelegate, DialogInstallU
         """Filters a list of games according to the 'installed' and 'text' filters, if those are
         set. But if not, can just return games unchanged."""
 
+        games = view_filter.apply(games, self.service)
+
         if searches is None:
             search = self.get_game_search()
 
@@ -663,7 +679,7 @@ class LutrisWindow(Gtk.ApplicationWindow, DialogLaunchUIDelegate, DialogInstallU
 
             category = self.filters.get("category") or "all"
 
-            if category != ".hidden" and not search.has_component("hidden"):
+            if category != ".hidden" and not view_filter.show_hidden() and not search.has_component("hidden"):
                 search = search.with_predicate(NotPredicate(search.get_category_predicate(".hidden")))
 
             searches = [search]
@@ -747,7 +763,11 @@ class LutrisWindow(Gtk.ApplicationWindow, DialogLaunchUIDelegate, DialogInstallU
 
         included = [category] if category != "all" else None
         excluded = (
-            [".hidden"] if category != ".hidden" and not any(s for s in searches if s.has_component("hidden")) else []
+            [".hidden"]
+            if category != ".hidden"
+            and not view_filter.show_hidden()
+            and not any(s for s in searches if s.has_component("hidden"))
+            else []
         )
         category_game_ids = categories_db.get_game_ids_for_categories(included, excluded)
 
@@ -1231,6 +1251,9 @@ class LutrisWindow(Gtk.ApplicationWindow, DialogLaunchUIDelegate, DialogInstallU
         if not self.maximized:
             self.window_size = (width, height)
 
+    def on_view_filter_changed(self):
+        self.update_store()
+
     def open_console_mode(self):
         console = self.application.show_window(ConsoleWindow)
         console.fullscreen()
@@ -1240,7 +1263,7 @@ class LutrisWindow(Gtk.ApplicationWindow, DialogLaunchUIDelegate, DialogInstallU
         if app.has_running_games:
             self.set_visible(False)
             return True
-        if not self.is_download_queue_empty:
+        if not self.is_download_queue_empty or downloads.has_active():
             self.set_visible(False)
             return True
         if app.has_tray_icon():
@@ -1475,11 +1498,21 @@ class LutrisWindow(Gtk.ApplicationWindow, DialogLaunchUIDelegate, DialogInstallU
         if isinstance(selected_row, SidebarRow) and selected_row.id == "running":
             self.game_store.remove_game(game.id)
         self._launch_progress_functions.pop(game.id, None)
+        if game.id in self._launch_tasks:
+            self._launch_tasks.pop(game.id).finish(_("Stopped"))
 
     def on_game_launch_status(self, game: Game) -> None:
         """Mirror a game's launch_status into the download queue as a pulsing
         progress box — used for umu runtime setup (GE-Proton downloads, etc.)
         so the user has feedback while the game appears stuck in 'Launching'."""
+        task = self._launch_tasks.get(game.id)
+        if game.launch_status:
+            if not task:
+                task = self._launch_tasks[game.id] = downloads.add(downloads.Task(game.name))
+            task.update(game.launch_status)
+        elif task:
+            self._launch_tasks.pop(game.id).finish(_("Completed"))
+
         if not game.launch_status:
             # The progress function will return ProgressInfo.ended() on its
             # next poll, which removes the box; nothing to do here beyond

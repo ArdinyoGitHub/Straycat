@@ -2,6 +2,16 @@
 
 Straycat's own versions. The Lutris version it is based on is separate.
 
+## 0.7.0 - 2026-12-29
+
+- A "Wine versions" window (menu, or the Wine runner's versions button) installs
+  and removes Proton-GE, Proton-CachyOS, Wine-GE and Wine builds. Valve's Proton
+  is installed through Steam.
+- A download manager button lists everything being downloaded.
+- A filter button hides platforms, shows hidden games, or shows only favourites
+  or installed games.
+- The menu button is gone: click the Straycat logo instead.
+
 ## 0.6.1 - 2026-12-28
 
 - If a Windows or Linux game's executable is a .desktop shortcut, saving the game
