@@ -2,6 +2,13 @@
 
 Straycat's own versions. The Lutris version it is based on is separate.
 
+## 0.7.1 - 2026-12-30
+
+- The Lutris links in the menu are grouped under a "Lutris" submenu, which also
+  holds the credits and license window.
+- "About Straycat" opens the project page.
+- New tagline: "Game launcher for every game you own".
+
 ## 0.7.0 - 2026-12-29
 
 - A "Wine versions" window (menu, or the Wine runner's versions button) installs
