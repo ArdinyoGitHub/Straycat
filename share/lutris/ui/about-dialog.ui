@@ -7,7 +7,7 @@
     <property name="destroy_with_parent">True</property>
     <property name="program_name">Straycat</property>
     <property name="copyright">© 2009 Mathieu Comandon, © 2026 ArdinyoGitHub</property>
-    <property name="comments" translatable="yes">Game launcher for your own game folders. A fork of Lutris.</property>
+    <property name="comments" translatable="yes">Game launcher for every game you own. A fork of Lutris.</property>
     <property name="website">https://github.com/ArdinyoGitHub/Straycat</property>
     <property name="website_label">https://github.com/ArdinyoGitHub/Straycat</property>
     <property name="license" translatable="yes">This program is free software: you can redistribute it and/or modify

@@ -423,25 +423,32 @@
       </item>
     </section>
     <section>
+      <submenu>
+        <attribute name="label">Lutris</attribute>
+        <item>
+          <attribute name="label" translatable="yes">Discord</attribute>
+          <attribute name="action">win.open-discord</attribute>
+        </item>
+        <item>
+          <attribute name="label" translatable="yes">Forums</attribute>
+          <attribute name="action">win.open-forums</attribute>
+        </item>
+        <item>
+          <attribute name="label" translatable="yes">Report a bug</attribute>
+          <attribute name="action">win.open-bug-tracker</attribute>
+        </item>
+        <item>
+          <attribute name="label" translatable="yes">Make a donation</attribute>
+          <attribute name="action">win.donate</attribute>
+        </item>
+        <item>
+          <attribute name="label" translatable="yes">Credits and license</attribute>
+          <attribute name="action">win.about</attribute>
+        </item>
+      </submenu>
       <item>
-        <attribute name="label" translatable="yes">Discord</attribute>
-        <attribute name="action">win.open-discord</attribute>
-      </item>
-      <item>
-        <attribute name="label" translatable="yes">Lutris forums</attribute>
-        <attribute name="action">win.open-forums</attribute>
-      </item>
-      <item>
-        <attribute name="label" translatable="yes">Report a bug</attribute>
-        <attribute name="action">win.open-bug-tracker</attribute>
-      </item>
-      <item>
-        <attribute name="label" translatable="yes">Make a donation</attribute>
-        <attribute name="action">win.donate</attribute>
-      </item>
-      <item>
-        <attribute name="label" translatable="yes">About Lutris</attribute>
-        <attribute name="action">win.about</attribute>
+        <attribute name="label" translatable="yes">About Straycat</attribute>
+        <attribute name="action">win.about-straycat</attribute>
       </item>
     </section>
   </menu>

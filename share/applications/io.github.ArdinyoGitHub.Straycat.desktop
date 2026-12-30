@@ -1,7 +1,7 @@
 [Desktop Entry]
 Name=Straycat
 StartupWMClass=io.github.ArdinyoGitHub.Straycat
-Comment=Game launcher for your own game folders
+Comment=Game launcher for every game you own
 Categories=Game;
 Keywords=games;wine;launcher;library;
 Exec=lutris %U

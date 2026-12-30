@@ -272,6 +272,7 @@ class LutrisWindow(Gtk.ApplicationWindow, DialogLaunchUIDelegate, DialogInstallU
                 lambda *_args: self.actions["show-installed-only"].change_state(GLib.Variant("b", False))
             ),
             "about": Action(self.on_about_clicked),
+            "about-straycat": Action(lambda *x: open_uri("https://ardinyogithub.github.io/ardin.dev/projects/straycat/")),
             "show-installed-only": Action(  # delete?
                 self.on_show_installed_state_change,
                 type="b",
